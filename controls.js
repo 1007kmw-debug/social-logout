@@ -70,6 +70,11 @@ export function controls(canvas, state, active) {
       return;
     }
     if (e.target === slider && k.startsWith("Arrow")) return;
+    if (k === "KeyC" || k === "KeyF") {
+      if (!e.repeat)
+        document.getElementById(k === "KeyC" ? "messages" : "prank").click();
+      return;
+    }
     if (k === "KeyE") {
       if (!e.repeat) document.querySelector("#seat").click();
       return;

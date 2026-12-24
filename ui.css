@@ -923,3 +923,169 @@ footer button {
     top: calc(max(3vh, env(safe-area-inset-top)) + 111px);
   }
 }
+#tools {
+  gap: 6px;
+}
+#tools button {
+  padding: 0 12px;
+}
+#messages {
+  gap: 6px;
+}
+#unread {
+  background: #bc4733;
+  color: white;
+  font: 700 12px Arial;
+  min-width: 20px;
+  line-height: 20px;
+  border-radius: 12px;
+}
+#chat {
+  max-width: min(92vw, 350px);
+  z-index: 4;
+  box-shadow: 0 5px 25px #20190533;
+}
+#room {
+  background: #eaece5f5;
+  color: #203329;
+  width: min(440px, 92vw);
+  padding: 0;
+  border: 1px solid #fff8;
+  border-radius: 20px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 48px #0004;
+}
+#room::backdrop {
+  background: #19251e52;
+}
+.roomTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  background: #253c32;
+  color: white;
+}
+.roomTop strong {
+  font-size: 17px;
+}
+#leaveRoom {
+  background: #ffffff22;
+  color: white;
+  border-radius: 10px;
+  padding: 9px;
+  font-size: 13px;
+}
+#history {
+  height: min(58dvh, 480px);
+  overflow-y: auto;
+  padding: 18px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#history:empty:before {
+  content: "아직 올라온 메시지가 없어요.";
+  color: #626f64;
+}
+#history small {
+  color: #57665e;
+  font-size: 12px;
+}
+#history p {
+  background: white;
+  width: fit-content;
+  padding: 10px 14px;
+  border-radius: 0 14px 14px;
+  margin: 6px 0 17px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+#prank {
+  position: absolute;
+  left: 3%;
+  bottom: calc(var(--edge) + 80px);
+  z-index: 3;
+  background: #ffda99;
+  color: #382419;
+  padding: 14px 16px;
+  border-radius: 14px;
+  box-shadow: 0 4px #bc8750;
+  font-size: 14px;
+}
+#sticky {
+  position: absolute;
+  left: 3%;
+  top: calc(3vh + 110px);
+  z-index: 2;
+  background: #ffefa4;
+  padding: 15px;
+  width: 190px;
+  pointer-events: none;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #483720;
+  box-shadow: 0 6px 16px #0002;
+  transform: rotate(-4deg);
+  border-top: 10px solid #eed881;
+}
+#sticky small {
+  display: block;
+  color: #816229;
+  margin-bottom: 6px;
+}
+@media (max-width: 1000px) {
+  #tools button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  #meters {
+    width: 54%;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  #meters,
+  #tools {
+    width: 100%;
+  }
+  #tools {
+    justify-content: space-between;
+  }
+  #chat {
+    top: calc(3vh + 112px);
+  }
+  #sticky {
+    top: calc(3vh + 191px);
+    width: 146px;
+    font-size: 12px;
+    padding: 9px;
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  #prank {
+    bottom: calc(var(--edge) + 124px);
+    font-size: 12px;
+    padding: 12px 8px;
+  }
+  body:not(.walking) #prank {
+    bottom: calc(var(--edge) + 60px);
+    max-width: 29vw;
+  }
+}
+@media (max-height: 520px) {
+  #prank {
+    bottom: 12px;
+    left: 21%;
+  }
+  #sticky {
+    top: 110px;
+    width: 145px;
+    font-size: 11px;
+  }
+  #chat {
+    top: 105px;
+  }
+}

@@ -20,7 +20,7 @@ const materials = new Map(),
   sphere = new T.SphereGeometry(0.5, 24, 16),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 32);
 function mesh(p, geo, m, x, y, z, w, h, d) {
-  if (!m.isMaterial) {
+  if (!m.isMaterial && !Array.isArray(m)) {
     if (!materials.has(m))
       materials.set(m, new T.MeshStandardMaterial({ color: m }));
     m = materials.get(m);
@@ -431,6 +431,28 @@ const heldMug = mug(cam, 0, 0, 0x49605d, 0.78);
 const heldBag = packet.clone();
 cam.add(heldBag);
 heldBag.scale.setScalar(0.62);
+// Crimp the sealed end and bow the two printed faces around the head.
+const hoodShape = new T.BoxGeometry(0.395, 0.49, 0.36, 16, 18, 6);
+const vertices = hoodShape.attributes.position;
+for (let i = 0; i < vertices.count; i++) {
+  const x = vertices.getX(i),
+    y = vertices.getY(i),
+    z = vertices.getZ(i);
+  const seal = Math.max(0, (-y - 0.147) / 0.098);
+  const ripple = 0.007 * Math.sin(105 * x + 18 * y);
+  vertices.setZ(i, z * (1 - 0.92 * seal - 0.42 * (x / 0.198) ** 4) + ripple);
+  vertices.setX(i, x * (1 + 0.08 * seal + 0.025 * Math.sin(59 * y)));
+}
+hoodShape.computeVertexNormals();
+const sideFoil = new T.MeshStandardMaterial({ color: 0xd96321 });
+const hoodMaterials = [
+  sideFoil,
+  sideFoil,
+  sideFoil,
+  sideFoil,
+  wrapper,
+  wrapper,
+];
 const people = [];
 function person(x, z, s, i, manager = false) {
   let root = group(scene, x, 0, z),
@@ -588,7 +610,12 @@ function person(x, z, s, i, manager = false) {
   for (let side of [-1, 1])
     ball(phones, dark, 0.202 * side, -0.02, 0, 0.109, 0.198, 0.185);
   phones.visible = false;
-  people.push({ root, body, head, bubble, s, manager, phones, legs });
+  const hood = group(root, 0, 1.31, 0.02);
+  const cover = mesh(hood, hoodShape, hoodMaterials, 0, 0, 0, 1, 1, 1);
+  cover.rotation.z = Math.PI;
+  box(hood, 0xd56322, 0, 0.245, 0, 0.43, 0.021, 0.043);
+  hood.visible = false;
+  people.push({ root, body, head, bubble, s, manager, phones, legs, hood });
   shadow(scene, x, 0, z, 1.3, 1.1);
 }
 for (let row = 0; row < 3; row++)
@@ -653,7 +680,7 @@ for (let manager of [true, false]) {
   );
 }
 const $ = (id) => document.getElementById(id);
-import { game } from "./game.js";
+import { game, notes } from "./game.js";
 import { report } from "./report.js";
 import { pauseAudio } from "./audio.js";
 let ready = false,
@@ -664,6 +691,87 @@ let ready = false,
 const set = (node, value) => {
   if (node.textContent !== value) node.textContent = value;
 };
+const paperNotes = notes.map((text) =>
+  paint(
+    512,
+    400,
+    (c) => {
+      c.fillStyle = "#ffed9f";
+      c.fillRect(0, 0, 512, 400);
+      c.fillStyle = "#e5cd74";
+      c.fillRect(0, 0, 512, 55);
+      c.fillStyle = "#47351a";
+      c.font = "bold 40px sans-serif";
+      const lines = [""];
+      for (const word of text.split(" ")) {
+        if (c.measureText(lines.at(-1) + word).width > 460) lines.push("");
+        lines[lines.length - 1] += word + " ";
+      }
+      lines.forEach((line, i) => c.fillText(line, 22, 145 + i * 75));
+    },
+    true,
+  ),
+);
+const deskNote = mesh(
+  scene,
+  new T.PlaneGeometry(),
+  paperNotes[0],
+  0,
+  0.797,
+  0.84,
+  0.31,
+  0.24,
+  1,
+);
+deskNote.rotation.set(-Math.PI / 2, 0, -0.13);
+deskNote.visible = false;
+const room = $("room"),
+  historyList = $("history");
+function fillRoom() {
+  const bottom =
+    historyList.scrollHeight -
+      historyList.scrollTop -
+      historyList.clientHeight <
+    40;
+  for (let entry of g.chat.slice(historyList.childElementCount)) {
+    const row = document.createElement("div"),
+      name = document.createElement("small"),
+      msg = document.createElement("p");
+    name.textContent =
+      entry.sender +
+      "  ·  " +
+      Math.floor(entry.time / 60) +
+      ":" +
+      String(Math.floor(entry.time % 60)).padStart(2, "0");
+    msg.textContent = entry.text;
+    row.append(name, msg);
+    historyList.append(row);
+  }
+  if (bottom) historyList.scrollTop = historyList.scrollHeight;
+}
+$("messages").onclick = () => {
+  if (!started || g.ending !== null) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  input.reset();
+  g.reading = true;
+  g.unread = 0;
+  g.chatEnd = 0;
+  room.showModal();
+  fillRoom();
+  historyList.scrollTop = historyList.scrollHeight;
+};
+room.onkeydown = (e) => {
+  if (e.code === "KeyC") {
+    e.stopPropagation();
+    if (!e.repeat) room.close();
+  }
+};
+room.onclose = () => {
+  g.reading = false;
+  g.chatEnd = 0;
+  input.reset();
+};
+$("leaveRoom").onclick = () => room.close();
 function hud() {
   const t = g.time,
     p = g.player,
@@ -712,15 +820,42 @@ function hud() {
         ? "기침 임박"
         : "",
   );
-  $("chat").hidden = g.chatEnd <= t;
-  set($("chat").lastElementChild, g.chat.join("\n"));
+  const victim = g.nearStudent(),
+    prank = g.prank;
+  $("prank").hidden = !started || g.ending !== null || (!victim && !prank);
+  if (prank) {
+    const wait = Math.ceil(prank.start + 4 - t);
+    set(
+      $("prank"),
+      wait > 0
+        ? prank.victim.id + " · " + wait + "초"
+        : victim === prank.victim
+          ? "봉지 회수 F"
+          : "새 봉지 F",
+    );
+  } else if (victim) set($("prank"), victim.id + " 봉지 씌우기 F");
+  $("chat").hidden = g.reading || g.chatEnd <= t;
+  const latest = g.chat.at(-1);
+  if (latest)
+    set($("chat").lastElementChild, latest.sender + " · " + latest.text);
+  set($("unread"), String(g.unread));
+  if (g.reading) fillRoom();
+  $("sticky").hidden = !g.sticky || g.sticky.until <= t;
+  deskNote.visible = !!g.sticky;
+  if (g.sticky) {
+    const { index, seat, from } = g.sticky;
+    deskNote.material = paperNotes[index];
+    deskNote.position.x = seats.find((s) => s.id === seat).x + 0.46;
+    set($("sticky").firstElementChild, from + " → " + seat);
+    set($("sticky").lastElementChild, notes[index]);
+  }
 }
 let started = false,
   biteTime = -10;
 const input = controls(
   renderer.domElement,
   () => g,
-  () => started,
+  () => started && !room.open,
 );
 $("intro").showModal();
 $("intro").oncancel = (e) => e.preventDefault();
@@ -783,13 +918,15 @@ function finish() {
   input.reset();
   if (document.pointerLockElement === renderer.domElement)
     document.exitPointerLock();
+  room.close();
+  $("prank").hidden = true;
   report(g);
   play("stamp", 0.42);
   document.querySelector("header").inert = true;
   document.querySelector("footer").inert = true;
   $("reset").focus({ preventScroll: true });
 }
-for (const key of ["seat", "snack", "cough", "ice", "defend"])
+for (const key of ["seat", "snack", "cough", "ice", "defend", "prank", "run"])
   $(key).onclick = () => {
     if (!started || g.ending !== null) return;
     play("unlock");
@@ -809,6 +946,7 @@ for (const key of ["seat", "snack", "cough", "ice", "defend"])
   };
 $("reset").onclick = () => {
   play("stop");
+  historyList.replaceChildren();
   g = game(play);
   input.reset();
 
@@ -888,14 +1026,23 @@ function frame() {
     c.drawImage(original, 0, 0);
     homework.map.needsUpdate = true;
   }
-  bag.visible = p.seat >= 0 && !typing;
+  bag.visible = p.seat >= 0 && !typing && !g.prank;
   bag.scale.z = 1 - g.food * 0.004;
   bag.position.y = typing
     ? 0.45
     : 0.835 + 0.195 * Math.exp(-elapsed * 3) * Math.abs(Math.sin(elapsed * 12));
   bag.rotation.x = 0.51 * Math.sin(elapsed * 15) * Math.exp(-elapsed * 4);
   bag.position.x = p.x + (mobile ? -0.47 : -0.58);
-  const view = [p.x, p.z, p.yaw, p.pitch, p.seat, typing].join("/");
+  const view = [
+    p.x,
+    p.z,
+    p.yaw,
+    p.pitch,
+    p.seat,
+    typing,
+    g.prank?.victim.id,
+    Math.floor((g.time - (g.prank?.start ?? g.time)) / 2),
+  ].join("/");
   const active =
     g.ending === null &&
     (age < 1 || g.manager.chasing || g.crowd.some((a) => a.until > g.time));
@@ -911,7 +1058,7 @@ function frame() {
     "YXZ",
   );
   heldMug.visible = p.seat < 0 && g.lastAction === "ice" && age < 0.86;
-  heldBag.visible = p.seat < 0 && elapsed < 0.86 && !typing;
+  heldBag.visible = p.seat < 0 && elapsed < 0.86 && !typing && !g.prank;
   const reach = Math.min(0.18, cam.aspect * 0.18);
   heldMug.position.set(
     reach + shake * 0.16,
@@ -941,8 +1088,19 @@ function frame() {
       continue;
     }
     const npc = g.crowd[index];
-    a.phones.visible = npc.phones;
-    const gaze = Math.max(0, Math.min(1, (npc.until - g.time) * 3));
+    const covered = g.prank?.victim === npc;
+    a.hood.visible = covered;
+    a.phones.visible = !covered && npc.phones;
+    const phrase = covered
+      ? ["…앞이 안 보여요", "이거 제 거 아닌데요", "어…?"][
+          Math.floor((g.time - g.prank.start) / 2) % 3
+        ]
+      : npc.line;
+    set(a.bubble, phrase);
+    const margin = phrase.length * 8 + 20;
+    const gaze = covered
+      ? 0
+      : Math.max(0, Math.min(1, (npc.until - g.time) * 3));
     const angle = (a.s * Math.PI) / 2,
       target = Math.atan2(p.x - npc.x, p.z - npc.z);
     const delta = Math.atan2(
@@ -956,11 +1114,16 @@ function frame() {
     v.y = 1.6;
     v.project(cam);
     a.bubble.hidden =
-      gaze < 0.2 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1;
+      (!covered && gaze < 0.2) ||
+      Math.abs(v.x) > 1 ||
+      Math.abs(v.y) > 1 ||
+      Math.abs(v.z) > 1;
     if (!a.bubble.hidden) {
       a.bubble.style.left =
-        Math.max(25, Math.min(innerWidth - 25, ((1 + v.x) * innerWidth) / 2)) +
-        "px";
+        Math.max(
+          margin,
+          Math.min(innerWidth - margin, ((1 + v.x) * innerWidth) / 2),
+        ) + "px";
       a.bubble.style.top = ((1 - v.y) * innerHeight) / 2 - index * 7 + "px";
     }
   }

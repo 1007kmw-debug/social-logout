@@ -31,14 +31,31 @@ export function report(g) {
     ["오픈채팅 박제", g.chats + "회"],
     ["플레이 시간", Math.floor(t / 60) + "분 " + (t % 60) + "초"],
   ].forEach(([k, v], i) => {
-    let y = 431 + i * 79;
+    let y = 410 + i * 59;
     line(y);
-    text(k, 72, y + 52, 31);
-    text(v, 885, y + 52, 33, "#252925", "right");
+    text(k, 72, y + 42, 31);
+    text(v, 885, y + 42, 33, "#252925", "right");
   });
-  line(826, 4);
-  text("칭호   " + g.title, 64, 915, 32);
-  text("사회생활 로그아웃    /    01 스터디카페", 64, 991, 25, "#76796f");
+  line(705, 4);
+  text("베스트 오픈채팅 저격 1줄", 64, 750, 27, "#923b2c");
+  text(
+    g.best
+      ? g.best.sender + "  ·  " + g.best.text
+      : "아직 아무도 눈치채지 못했습니다.",
+    64,
+    796,
+    31,
+  );
+  line(824, 2);
+  text("달성 업적", 64, 865, 27, "#923b2c");
+  const awards = [...g.achievements];
+  if (!awards.length) awards.push("획득한 업적 없음");
+  awards.forEach((a, i) =>
+    text(a, 64 + (i % 2) * 291, 907 + 39 * Math.floor(i / 2), 27),
+  );
+
+  text("칭호   " + g.title, 64, 1005, 32);
+
   let s = stamp.getContext("2d");
   s.resetTransform();
   s.clearRect(0, 0, 220, 220);

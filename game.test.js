@@ -113,3 +113,66 @@ test("감쇠의 프레임 독립성과 시선 기준 전진·게걸음", () => {
     assert.ok(Math.abs(Math.hypot(...travel(yaw, 1, -1, 1)) - 2.55) < 1e-10);
   }
 });
+
+test("F는 가까운 학생만 지정하고 C-14 타이핑으로 한 번만 누명 성립", () => {
+  const g = game();
+  g.action("prank");
+  assert.equal(g.prank, null);
+  g.toggleSeat();
+  Object.assign(g.player, { x: -0.22, z: -4.16 });
+  g.action("prank");
+  assert.equal(g.prank.victim.id, "B-03");
+  g.action("prank");
+  assert.ok(g.prank);
+  g.action("defend");
+  assert.equal(g.chats, 0);
+  Object.assign(g.player, { x: 2.6, z: 2 });
+  g.toggleSeat();
+  g.action("defend");
+  assert.equal(g.achievements.size, 0);
+  g.toggleSeat();
+  Object.assign(g.player, { x: 0, z: 2 });
+  g.toggleSeat();
+  g.tick(2);
+  g.action("defend");
+  assert.equal(g.chats, 2);
+  assert.equal(g.unread, 2);
+  assert.match(g.best.text, /B-03/);
+  assert.ok(g.achievements.has("누명 씌우기 성공"));
+  g.action("defend");
+  assert.equal(g.chat.filter((m) => m.text.includes("B-03")).length, 2);
+  g.tick(4);
+  assert.ok(g.chatEnd <= g.time);
+  g.action("prank");
+  assert.equal(g.prank, null);
+});
+test("쪽지, 전체 대화 기록과 업적을 유지하고 새 판에서 초기화", () => {
+  const g = game();
+  g.toggleSeat();
+  Object.assign(g.player, { x: 0, z: -7.45 });
+  g.action("cough");
+  assert.ok(g.achievements.has("사장님 코앞 기침"));
+  g.reading = true;
+  for (let i = 0; i < 14; i++) g.action("defend");
+  assert.equal(g.unread, 0);
+  assert.ok(g.sticky);
+  assert.ok(g.chat.length >= 8);
+  assert.equal(g.chats, g.chat.length);
+  assert.ok(g.achievements.has("오픈채팅 박제왕"));
+  const fresh = game();
+  assert.equal(fresh.chat.length, 0);
+  assert.equal(fresh.achievements.size, 0);
+});
+test("봉지 자동 복구 및 음향 이벤트", () => {
+  const sounds = [];
+  const g = game((key) => sounds.push(key));
+  g.toggleSeat();
+  Object.assign(g.player, { x: 0, z: -2.35 });
+  g.action("prank");
+  g.tick(25);
+  assert.equal(g.prank, null);
+  g.action("ice");
+  g.action("cough");
+  for (const effect of ["crinkle", "sigh", "ice", "cough"])
+    assert.ok(sounds.includes(effect));
+});

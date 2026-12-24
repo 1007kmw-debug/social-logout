@@ -12,7 +12,8 @@
     <p>들키지 않고 과자 1봉지 완식</p>
     <div class="guide">
       화면 클릭으로 마우스 잠금 · Esc 해제<br />드래그로 둘러보기 · E 일어서기 /
-      앉기<br />이동 WASD · 방향키 · 조이스틱<br />행동 1–4 · 앉으면 A S W D
+      앉기<br />이동 WASD · 방향키 · 조이스틱<br />행동 1–4 · 앉으면 A S W D<br />F
+      봉지 씌우기 · C 전체방
     </div>
     <button id="start" autofocus>
       시작하기 <span aria-hidden="true">→</span>
@@ -26,6 +27,9 @@
     </section>
     <div id="tools">
       <button id="run">짐 싸서 도망가기</button>
+      <button id="messages" title="전체방 열기 (C)">
+        💬 <b id="unread">0</b>
+      </button>
       <button id="lookSettings" popovertarget="lookPanel">감도</button>
       <button id="mute" aria-label="음소거" aria-pressed="false">
         <svg
@@ -59,8 +63,20 @@
     />
   </div>
   <div id="lockHint">Esc · 마우스 잠금 해제</div>
+  <dialog id="room" aria-labelledby="roomName">
+    <div class="roomTop">
+      <strong id="roomName">온 스터디카페 전체방</strong
+      ><button id="leaveRoom" aria-label="닫기">닫기 C</button>
+    </div>
+    <div id="history" role="log"></div>
+  </dialog>
+  <div id="sticky" hidden>
+    <small></small>
+    <div></div>
+  </div>
+  <button id="prank" hidden></button>
   <div id="chat" hidden>
-    <small>스카 이용자 오픈채팅방</small>
+    <small>온 스터디카페 전체방</small>
     <div></div>
   </div>
   <main>

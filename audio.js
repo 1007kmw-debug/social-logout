@@ -3,7 +3,7 @@ let ctx,
   muted = false;
 const clips = {},
   sources = new Set();
-for (let key of ["crinkle", "cough", "excuse_me"]) {
+for (let key of ["crinkle", "cough", "ice", "excuse_me"]) {
   fetch("/audio/" + key + ".mp3")
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then(async (data) => {
@@ -40,13 +40,14 @@ export function play(key, delay = 0, duration = 2) {
     src.stop(time + duration);
   }
   let start = ctx.currentTime + delay;
-  if (clips[key]) {
+  const clip = clips[key === "sigh" ? "excuse_me" : key];
+  if (clip) {
     let s = ctx.createBufferSource();
-    s.buffer = clips[key];
+    s.buffer = clip;
     s.connect(out);
     send(s, start, s.buffer.duration);
+    return;
   }
-  if (clips[key] && key !== "excuse_me") return;
   function burst(at, len, hz, vol, tone = false) {
     let t = start + at,
       g = ctx.createGain(),
@@ -116,6 +117,7 @@ export function play(key, delay = 0, duration = 2) {
       for (let i = 0; i < 10; i++)
         burst(i * 0.06, 0.15, 280 + i * 17, 0.16, true);
       return;
+    case "ice":
     case "cup":
       for (let i = 0; i < 3; i++) {
         burst(i * 0.16, 0.3, 2500, 0.52);

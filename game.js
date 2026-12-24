@@ -11,6 +11,25 @@ export const endings = [
   "즉시 강제 퇴실 (당일권 환불 불가)",
 ];
 import { seats, students, distance, move, route } from "./world.js";
+export const notes = [
+  "조금만 조용히 부탁드립니다. (두 번째)",
+  "과자 드실 거면 휴게실 이용 부탁드려요 ^^",
+  "저기요 여기 스카거든요… 네…",
+  "키보드 소리랑 감자칩 소리가 구분이 안 돼요",
+];
+const chatter = [
+  ["고시생1", "혹시 감자칩 파티 중이세요?"],
+  ["토익990", "맛있으면 한 입만요"],
+  ["익명", "ASMR 찍으시는 줄 알았어요"],
+  ["총무", "CCTV 확인하겠습니다"],
+  ["공시생", "봉지도 열람실 이용권 끊었나요?"],
+];
+const complaints = [
+  "…저기요",
+  "아 진짜",
+  "감자칩 냄새 나는데요",
+  "노캔 뚫렸네",
+];
 export function game(sound = () => {}, random = Math.random) {
   let next = 2,
     step = 0,
@@ -39,13 +58,27 @@ export function game(sound = () => {}, random = Math.random) {
     notice: "",
     noticeEnd: 0,
     chat: [],
+    unread: 0,
+    reading: false,
+    best: null,
+    achievements: new Set(),
+    prank: null,
+    sticky: null,
+    nearStudent,
     chatEnd: 0,
     combo: 0,
     typing: 0,
     typos: 0,
     player: { ...seats[0], seat: 0, yaw: 0, pitch: -0.126 },
     manager: { x: -0.76, z: -7.46, chasing: false },
-    crowd: students.map((p) => ({ ...p, heat: 0, until: 0, phones: false })),
+    crowd: students.map((p, i) => ({
+      ...p,
+      id: "B-0" + (i + 1),
+      line: "",
+      heat: 0,
+      until: 0,
+      phones: false,
+    })),
     counts: { snack: 0, cough: 0, ice: 0, defend: 0 },
     action,
     tick,
@@ -57,6 +90,54 @@ export function game(sound = () => {}, random = Math.random) {
   function note(msg) {
     g.notice = msg;
     g.noticeEnd = g.time + 1.35;
+  }
+  function post(sender, text, rank = 1) {
+    const entry = { sender, text, time: g.time, rank };
+    g.chat.push(entry);
+    g.chats++;
+    if (!g.reading) g.unread++;
+    if (!g.best || rank >= g.best.rank) g.best = entry;
+    if (g.chats >= 8) g.achievements.add("오픈채팅 박제왕");
+    g.chatEnd = g.time + 3;
+    if (g.time >= chatTime) {
+      sound("ping");
+      chatTime = g.time + 0.45;
+    }
+  }
+  function nearStudent() {
+    if (p.seat >= 0) return null;
+    let nearest = null,
+      d = 1.45;
+    for (const a of g.crowd) {
+      const r = distance(a, p);
+      if (r < d) {
+        nearest = a;
+        d = r;
+      }
+    }
+    return nearest;
+  }
+  function prank() {
+    const victim = nearStudent();
+    if (g.prank) {
+      if (g.time < g.prank.start + 4)
+        return note(
+          "봉지 회수까지 " + Math.ceil(g.prank.start + 4 - g.time) + "초",
+        );
+      note(
+        victim === g.prank.victim ? "봉지 회수 완료" : "새 봉지를 꺼냈습니다",
+      );
+      g.prank = null;
+      sound("crinkle");
+      return;
+    }
+    if (!victim) return note("카공족 옆에서 F를 누르세요");
+    g.prank = { victim, start: g.time, framed: false };
+    g.typing = 0;
+    sound("crinkle");
+    sound("sigh", 0.2);
+    note(victim.id + " · C-14로 돌아가 타이핑하세요");
+    addRisk(6);
   }
   function nearestSeat() {
     return seats.findIndex((s) => distance(s, p) < 1.2 && p.z > 1.55);
@@ -101,11 +182,28 @@ export function game(sound = () => {}, random = Math.random) {
   }
   function addRisk(cost) {
     g.risk = Math.min(100, g.risk + cost);
+    const index = Math.floor(g.risk / 20) - 1;
+    if (
+      index >= 0 &&
+      index < notes.length &&
+      index !== (g.sticky?.index ?? -1)
+    ) {
+      const from = g.crowd.reduce((a, b) =>
+        distance(p, a) <= distance(p, b) ? a : b,
+      );
+      g.sticky = { index, from: from.id, seat: p.id, until: g.time + 4 };
+    }
     if (g.risk >= 100) finish(3, "눈치 100% · 민원이 접수됐습니다.");
     else if (g.risk >= 62) m.chasing = true;
   }
   function action(key) {
     if (g.ending !== null) return;
+    if (key === "prank") return prank();
+    if (key === "snack" && g.prank) {
+      if (g.time - g.prank.start < 4)
+        return note("봉지가 " + g.prank.victim.id + "에 있어요");
+      g.prank = null;
+    }
     if (key === "run") {
       const r = random(),
         accident = r < 0.18 ? "cup" : r < 0.45 ? "chair" : "";
@@ -144,6 +242,14 @@ export function game(sound = () => {}, random = Math.random) {
             ? "아망함ㅋㅋㅋ · 오타 ×" + combo
             : "search.py · 과제 중입니다",
       );
+      if (p.seat === 0 && g.prank && !g.prank.framed) {
+        const id = g.prank.victim.id;
+        g.prank.framed = true;
+        g.achievements.add("누명 씌우기 성공");
+        post("고시생1", "아니 " + id + "님 왜 과자 봉지 쓰고 계세요", 5);
+        post("익명", "범인 " + id + " 확정?", 4);
+        note("누명 씌우기 성공 · " + id);
+      }
       if (!combo && p.seat >= 0) return;
     }
     if (key === "snack") g.typing = 0;
@@ -157,7 +263,7 @@ export function game(sound = () => {}, random = Math.random) {
       ],
       ice:
         p.seat < 0
-          ? ["얼음 달그락", "cup", 75, 5]
+          ? ["얼음 달그락", "ice", 75, 5]
           : ["의자 삐걱", "chair", 71, 5],
       defend: ["아망함ㅋㅋㅋ", "", 48, 1],
     }[key];
@@ -167,7 +273,10 @@ export function game(sound = () => {}, random = Math.random) {
     g.kick = key === "snack" ? -1 : key === "cough" ? 1 : 0.45;
     g.db = (forced ? 95 : db) + combo * 3;
     g.peak = Math.max(g.db, g.peak);
-    if (key === "cough") g.dry = 0;
+    if (key === "cough") {
+      g.dry = 0;
+      if (distance(p, m) < 1.35) g.achievements.add("사장님 코앞 기침");
+    }
     const nearby = g.crowd
       .map((a) => ({ a, d: distance(p, a) }))
       .sort((a, b) => a.d - b.d);
@@ -183,6 +292,9 @@ export function game(sound = () => {}, random = Math.random) {
       if (i && d > 2.7 + combo * 0.55) continue;
       a.heat += (((1 + combo * 0.14) * 4) / (1 + d)) * (g.noise ? 0.55 : 1);
       a.until = t + 1.2 + 1 / (d + 0.2);
+      a.line = a.phones
+        ? "노캔 뚫렸네"
+        : complaints[(g.counts[key] + i - 1) % 3];
       a.phones = a.heat >= 3;
     }
     if (t >= step && key !== "defend") {
@@ -190,20 +302,8 @@ export function game(sound = () => {}, random = Math.random) {
       step = t + 0.9;
     }
     if (nearby[0].a.heat >= 6 || g.risk >= 33) {
-      const msgs = [
-        p.id + "님 ASMR 찍나요?",
-        "과자 파티 중?",
-        "사장님 여기요",
-        "독서실에 효과음 추가됐나요?",
-        "방금 그 소리 저만 들려요?",
-      ];
-      g.chat.unshift(msgs[g.chats++ % msgs.length]);
-      g.chat.length = Math.min(3, g.chat.length);
-      g.chatEnd = t + 3;
-      if (t >= chatTime) {
-        sound("ping");
-        chatTime = t + 0.45;
-      }
+      const i = g.chats % chatter.length;
+      post(...chatter[i], i === 4 ? 3 : 2);
     }
     note(
       (g.noise ? "꿀! " : "") +
@@ -231,6 +331,10 @@ export function game(sound = () => {}, random = Math.random) {
     if (g.ending !== null) return;
     g.time += dt;
     const t = g.time;
+    if (g.prank && t - g.prank.start >= 25) {
+      g.prank = null;
+      note("새 감자칩 봉지를 꺼냈습니다");
+    }
     if (t >= g.until) g.noise = null;
     if (t >= next) {
       previous =
