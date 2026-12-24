@@ -4,27 +4,22 @@ export const noises = [
   ["옆자리 폭풍 타이핑", "keys", 64],
   ["오토바이 통과", "bike", 79],
 ];
-const messages = [
-  "C-14번 과자 드시는 분 나가서 드세요;;",
-  "기침 하실 거면 집에 가세요ㅠㅠ",
-  "C-14님 봉지 접는 소리도 다 들려요",
-  "사장님 여기 음식물 반입 되나요?",
-  "C-14 자리 근처만 영화관인가요?",
-];
 export const endings = [
   "전설의 완식 퇴실 (양심 사망)",
   "눈치 박살 완식 (출입금지 예정)",
   "야반도주 성공",
   "즉시 강제 퇴실 (당일권 환불 불가)",
 ];
+import { seats, students, distance, move, route } from "./world.js";
 export function game(sound = () => {}, random = Math.random) {
-  const range = (min, max) => min + random() * (max - min);
   let next = 2,
-    watchAt = Infinity,
-    chatAt = Infinity,
-    patrolAt = Infinity,
     step = 0,
-    previous = -1;
+    path = [],
+    repath = 0,
+    previous = -1,
+    last = "",
+    lastTime = -1,
+    chatTime = 0;
   const g = {
     time: 0,
     food: 0,
@@ -33,184 +28,247 @@ export function game(sound = () => {}, random = Math.random) {
     peak: 40,
     lucky: 0,
     chats: 0,
-    act: 1,
     ending: null,
     reason: "",
+    title: "",
     noise: null,
     until: 0,
-    lock: 0,
-    watch: 0,
-    student: 0,
-    hidden: false,
-    approach: 0,
-    near: 0,
-    react: 0,
+    db: 40,
     hit: -10,
     kick: 0,
     notice: "",
     noticeEnd: 0,
-    chat: "",
+    chat: [],
     chatEnd: 0,
-    tick,
+    combo: 0,
+    typing: 0,
+    typos: 0,
+    player: { ...seats[0], seat: 0, yaw: 0, pitch: -0.126 },
+    manager: { x: -0.76, z: -7.46, chasing: false },
+    crowd: students.map((p) => ({ ...p, heat: 0, until: 0, phones: false })),
+    counts: { snack: 0, cough: 0, ice: 0, defend: 0 },
     action,
+    tick,
+    toggleSeat,
+    nearestSeat,
   };
+  const p = g.player,
+    m = g.manager;
   function note(msg) {
     g.notice = msg;
-    g.noticeEnd = g.time + 1.45;
+    g.noticeEnd = g.time + 1.35;
+  }
+  function nearestSeat() {
+    return seats.findIndex((s) => distance(s, p) < 1.2 && p.z > 1.55);
+  }
+  function toggleSeat() {
+    if (g.ending !== null) return;
+    g.typing = 0;
+    if (p.seat >= 0) {
+      p.x += p.x > 0 ? -1.15 : 1.15;
+      p.seat = -1;
+      p.z = 2.05;
+      p.pitch = -0.16;
+      note("통로로 이동 · 드래그로 둘러보기");
+    } else {
+      const i = nearestSeat();
+      if (i < 0) return note("C-13 ~ C-15 의자 쪽으로 다가가세요");
+      Object.assign(p, seats[i], { seat: i, yaw: 0, pitch: -0.126 });
+      note(p.id + " 착석");
+    }
   }
   function finish(n, msg) {
     g.ending = n;
     g.reason = msg;
+    g.title =
+      n === 2
+        ? "야반도주 성공"
+        : n === 0 && g.risk < 40
+          ? "무음 닌자 완식"
+          : n === 3 && g.time < 12
+            ? "스카 최단기 컷"
+            : g.chats >= 10
+              ? "오픈채팅 전설"
+              : g.counts.ice > g.counts.snack
+                ? "인간 마라카스"
+                : g.counts.cough > g.counts.snack
+                  ? "재채기 장인"
+                  : g.counts.defend > g.counts.snack
+                    ? "과제 위장왕"
+                    : "과자 빌런";
     sound("stop");
     if (n === 3) sound("excuse_me");
   }
-  function alertBy(amount) {
-    g.risk = Math.min(100, Math.max(0, g.risk + amount));
+  function addRisk(cost) {
+    g.risk = Math.min(100, g.risk + cost);
     if (g.risk >= 100) finish(3, "눈치 100% · 민원이 접수됐습니다.");
-  }
-  function disturb(type) {
-    const forced = type === "forced",
-      eat = type === "snack",
-      last = eat && g.food === 95;
-    let cost = forced ? 36 : last ? 29 : eat ? 17 : 21;
-    g.peak = Math.max(g.peak, forced ? 97 : last ? 86 : eat ? 69 : 81);
-    g.hit = g.time;
-    g.kick = eat ? -1 : 1;
-    g.lock = g.time + 3.05;
-    sound(eat ? "crinkle" : "cough");
-    if (!eat) g.dry = 0;
-    if (g.noise) {
-      cost = forced ? 12 : last ? 4 : 2;
-      if (!forced) g.lucky++;
-      note(
-        (forced ? "강제 기침이 묻혔다" : "꿀! 소리에 묻혔다") +
-          "  ·  눈치 +" +
-          cost +
-          "%",
-      );
-    } else {
-      g.react = g.time + 1.65;
-      sound("sigh", 0.26);
-      note((forced ? "강제 기침!" : "들켰다…") + "  ·  눈치 +" + cost + "%");
-    }
-    alertBy(cost);
-    if (g.ending !== null || !eat) return;
-    g.food += 5;
-    if (g.food === 100)
-      return finish(g.risk < 70 ? 0 : 1, "부스러기까지 완식하고 퇴실했습니다.");
-    g.dry = Math.min(100, g.dry + 19);
-    if (g.food === 30) {
-      g.act = 2;
-      watchAt = g.time + range(3, 6);
-      chatAt = g.time + 1;
-    }
-    if (g.food === 70) {
-      g.act = 3;
-      g.watch = 0;
-      patrolAt = g.time + 2;
-    }
-    if (g.dry >= 100) disturb("forced");
+    else if (g.risk >= 62) m.chasing = true;
   }
   function action(key) {
     if (g.ending !== null) return;
     if (key === "run") {
-      let roll = random(),
-        accident = roll < 0.18 ? "cup" : roll < 0.45 ? "chair" : "";
+      const r = random(),
+        accident = r < 0.18 ? "cup" : r < 0.45 ? "chair" : "";
       if (accident) {
-        g.peak = Math.max(g.peak, accident === "cup" ? 96 : 83);
-        alertBy(accident === "cup" ? 30 : 16);
-        if (g.ending !== null) return;
+        g.peak = Math.max(g.peak, r < 0.18 ? 96 : 83);
+        addRisk(r < 0.18 ? 30 : 16);
       }
-      finish(
-        2,
-        accident === "cup"
-          ? "텀블러를 떨어뜨리고 뛰어나왔습니다."
-          : accident
-            ? "의자가 드르륵… 일단 나왔습니다."
-            : "아무도 모르게 짐을 챙겼습니다.",
-      );
+      if (g.ending === null)
+        finish(
+          2,
+          accident === "cup"
+            ? "텀블러를 떨어뜨리고 뛰어나왔습니다."
+            : accident
+              ? "의자가 드르륵… 일단 나왔습니다."
+              : "아무도 모르게 짐을 챙겼습니다.",
+        );
       sound(accident || "step");
       return;
     }
+    const t = g.time,
+      forced = key === "forced";
+    if (forced) key = "cough";
+    g.counts[key]++;
+    g.combo = key === last && t - lastTime < 1 ? g.combo + 1 : 1;
+    last = key;
+    lastTime = t;
+    const combo = Math.min(6, g.combo - 1);
     if (key === "defend") {
-      if (g.watch) {
-        g.watch = 0;
-        alertBy(-5);
-        sound("keys", 0, 0.65);
-        note("타이핑 성공 · 눈치 −5%");
-      } else if (g.near && !g.hidden) {
-        g.hidden = true;
-        note("봉지 숨김 · 지나갈 때까지 대기");
-      }
-      return;
+      g.typing = t + 2.5;
+      g.typos = combo;
+      sound("keys", 0, 0.36);
+      note(
+        p.seat < 0
+          ? "공중 타이핑… 다들 봤다"
+          : combo
+            ? "아망함ㅋㅋㅋ · 오타 ×" + combo
+            : "search.py · 과제 중입니다",
+      );
+      if (!combo && p.seat >= 0) return;
     }
-    if (g.hidden || g.time < g.lock) return;
-    if (g.near) return finish(3, "사장님이 바로 앞에서 봉지를 발견했습니다.");
-    disturb(key);
+    if (key === "snack") g.typing = 0;
+    const [label, clip, db, cost] = {
+      snack: ["바스락", "crinkle", 66, 4],
+      cough: [
+        forced ? "강제 기침" : combo ? "에취!" : "헛기침",
+        "cough",
+        79,
+        forced ? 14 : 6,
+      ],
+      ice:
+        p.seat < 0
+          ? ["얼음 달그락", "cup", 75, 5]
+          : ["의자 삐걱", "chair", 71, 5],
+      defend: ["아망함ㅋㅋㅋ", "", 48, 1],
+    }[key];
+    if (clip) sound(clip);
+    g.lastAction = key;
+    g.hit = t;
+    g.kick = key === "snack" ? -1 : key === "cough" ? 1 : 0.45;
+    g.db = (forced ? 95 : db) + combo * 3;
+    g.peak = Math.max(g.db, g.peak);
+    if (key === "cough") g.dry = 0;
+    const nearby = g.crowd
+      .map((a) => ({ a, d: distance(p, a) }))
+      .sort((a, b) => a.d - b.d);
+    const close = p.seat < 0 && Math.min(nearby[0].d, distance(m, p)) < 1.35;
+    const quiet = p.z < -7 || Math.abs(p.x) > 3.1 || p.z > 3.45;
+    const factor = close ? 2 : quiet ? 0.5 : 1;
+    const amount = Math.max(
+      1,
+      Math.round((cost + combo * 0.65) * factor * (g.noise ? 0.3 : 1)),
+    );
+    if (g.noise) g.lucky++;
+    for (let [i, { a, d }] of nearby.entries()) {
+      if (i && d > 2.7 + combo * 0.55) continue;
+      a.heat += (((1 + combo * 0.14) * 4) / (1 + d)) * (g.noise ? 0.55 : 1);
+      a.until = t + 1.2 + 1 / (d + 0.2);
+      a.phones = a.heat >= 3;
+    }
+    if (t >= step && key !== "defend") {
+      sound("sigh", 0.08);
+      step = t + 0.9;
+    }
+    if (nearby[0].a.heat >= 6 || g.risk >= 33) {
+      const msgs = [
+        p.id + "님 ASMR 찍나요?",
+        "과자 파티 중?",
+        "사장님 여기요",
+        "독서실에 효과음 추가됐나요?",
+        "방금 그 소리 저만 들려요?",
+      ];
+      g.chat.unshift(msgs[g.chats++ % msgs.length]);
+      g.chat.length = Math.min(3, g.chat.length);
+      g.chatEnd = t + 3;
+      if (t >= chatTime) {
+        sound("ping");
+        chatTime = t + 0.45;
+      }
+    }
+    note(
+      (g.noise ? "꿀! " : "") +
+        label +
+        (combo ? " ×" + g.combo : "") +
+        " · 눈치 +" +
+        amount +
+        "%" +
+        (close ? " (2배)" : quiet ? " (구석)" : ""),
+    );
+    addRisk(amount);
+    if (g.ending !== null) return;
+    if (key === "snack") {
+      g.food += 5;
+      g.dry += 19;
+      if (g.food === 100)
+        return finish(
+          g.risk < 70 ? 0 : 1,
+          "부스러기까지 완식하고 퇴실했습니다.",
+        );
+      if (g.dry >= 100) action("forced");
+    }
   }
   function tick(dt) {
     if (g.ending !== null) return;
     g.time += dt;
     const t = g.time;
-    if (g.noise && t >= g.until) g.noise = null;
+    if (t >= g.until) g.noise = null;
     if (t >= next) {
       previous =
         (previous + 1 + Math.floor(random() * (previous < 0 ? 4 : 3))) % 4;
       g.noise = noises[previous];
-      let length = range(1.5, 3);
-      g.length = length;
-      g.until = t + length;
-      next = g.until + range(3.1, 4.7);
+      g.length = 1.5 + random() * 1.5;
+      g.until = t + g.length;
+      next = g.until + 3 + random() * 2;
       g.peak = Math.max(g.peak, g.noise[2]);
-      sound(g.noise[1], 0, length);
+      sound(g.noise[1], 0, g.length);
     }
     if (g.food) {
-      g.dry = Math.min(100, g.dry + dt * (0.32 + g.food * 0.003));
-      if (g.dry >= 100) disturb("forced");
-      if (g.ending !== null) return;
+      g.dry += dt * 0.45;
+      if (g.dry >= 100) action("forced");
     }
-    if (g.act === 2) {
-      if (t >= chatAt) {
-        g.chat = messages[g.chats++ % messages.length];
-        g.chatEnd = t + 3.6;
-        chatAt = t + range(10, 14);
-        sound("ping");
-      }
-      if (t >= watchAt) {
-        g.student = Math.floor(random() * 2);
-        g.watch = t + 2.65;
-        watchAt = t + range(9, 14);
-        sound("ping");
-      }
-      if (g.watch && t >= g.watch) {
-        g.watch = 0;
-        g.react = t + 1.3;
-        note("시선을 피하지 못했다 · 눈치 +15%");
-        sound("sigh");
-        alertBy(15);
-      }
+    if (!m.chasing || g.ending !== null) return;
+    if (distance(p, m) < 0.78)
+      return finish(3, "사장님이 직접 자리까지 찾아왔습니다.");
+    if (t >= repath) {
+      path = route(m, p);
+      repath = t + 0.45;
     }
-    if (g.act === 3 && t >= patrolAt) {
-      let elapsed = t - patrolAt;
-      g.retreat = elapsed >= 8 && elapsed < 11;
-      g.approach = Math.max(0, Math.min(1, elapsed / 5, (11 - elapsed) / 3));
-      if (elapsed < 11 && t >= step) {
-        sound("step");
-        step = t + 0.55;
+    if (t >= step) {
+      sound("step");
+      step = t + 0.47;
+    }
+    let remaining = dt * 1.05;
+    while (path.length && remaining > 0) {
+      const n = path[0],
+        d = distance(n, m);
+      if (d < 0.001) {
+        path.shift();
+        continue;
       }
-      if (elapsed >= 5 && elapsed < 8) {
-        g.near = patrolAt + 8;
-        if (elapsed >= 7 && !g.hidden)
-          return finish(3, "순찰 중인 사장님에게 과자를 들켰습니다.");
-      } else if (elapsed >= 8) {
-        g.near = 0;
-        if (g.hidden) {
-          g.hidden = false;
-          note("순찰 통과!");
-        } else if (elapsed - dt < 7)
-          return finish(3, "순찰 중 봉지를 들켰습니다.");
-        if (elapsed >= 11) patrolAt = t + range(3, 6);
-      }
+      const k = Math.min(d, remaining) / d;
+      move(m, (n.x - m.x) * k, (n.z - m.z) * k);
+      remaining -= k * d;
+      if (k === 1) path.shift();
     }
   }
   return g;

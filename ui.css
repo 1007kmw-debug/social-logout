@@ -684,3 +684,182 @@ body:has(#ambient.chance) :is(#snack, #cough) {
     bottom: 7px;
   }
 }
+.guide {
+  font-size: 13px;
+  color: #dededb;
+  line-height: 1.7;
+  margin: -12px 0 20px;
+}
+#intro {
+  max-height: 94dvh;
+}
+#seat {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 3vw;
+  height: 44px;
+  width: auto;
+  padding: 0 16px;
+  font-size: 15px;
+  background: #242d29;
+  color: #fff;
+  box-shadow: none;
+}
+footer {
+  gap: 9px;
+}
+footer button:not(#seat) {
+  width: min(22vw, 220px);
+  gap: 9px;
+  font-size: 17px;
+  height: 62px;
+  border: 2px solid #bcbcb7;
+}
+#defend:not(.urgent):not(:disabled) {
+  background: #fffdf7;
+}
+#ambient {
+  width: auto;
+  max-width: 94vw;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+#ambient.chance {
+  padding-bottom: 24px;
+}
+#track {
+  display: none;
+}
+.chance #track {
+  display: block;
+  height: 8px;
+}
+#chat > div {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+#stick {
+  position: absolute;
+  bottom: var(--edge);
+  left: 4%;
+  width: 105px;
+  height: 105px;
+  border-radius: 50%;
+  background: #18211d88;
+  border: 2px solid #fff9;
+  z-index: 3;
+}
+#stick > div {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: #fffdf3;
+  box-shadow: 0 3px 10px #0003;
+}
+#stick[hidden] {
+  display: none;
+}
+#notice,
+#warning {
+  font-size: 14px;
+  padding: 8px 14px;
+}
+body > canvas {
+  touch-action: none;
+  cursor: grab;
+}
+body > canvas:active {
+  cursor: grabbing;
+}
+@media (min-width: 901px) and (pointer: fine) {
+  #stick {
+    display: none;
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  :root {
+    --height: 112px;
+  }
+  footer {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    width: 61%;
+    right: 3%;
+    gap: 8px;
+  }
+  footer button:not(#seat) {
+    width: 100% !important;
+    height: 51px;
+    font-size: clamp(12px, 3.2vw, 16px);
+    white-space: nowrap;
+    gap: 4px;
+    padding: 2px;
+  }
+  footer kbd,
+  #defend kbd {
+    display: none;
+  }
+  #seat {
+    right: 105%;
+    bottom: 0;
+    height: 45px;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  body.walking #seat {
+    bottom: calc(100% + 11px);
+    right: 0;
+  }
+  body.walking main {
+    bottom: calc(var(--edge) + 181px);
+  }
+  main {
+    gap: 4px;
+  }
+  #ambient,
+  #notice,
+  #warning {
+    font-size: 12px;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  #ambient.chance {
+    padding-bottom: 18px;
+  }
+  #track {
+    bottom: 5px;
+  }
+  #stick {
+    width: min(29vw, 110px);
+    height: min(29vw, 110px);
+  }
+}
+@media (max-height: 520px) {
+  footer {
+    width: 44%;
+    grid-template-columns: 1fr 1fr;
+  }
+  footer button:not(#seat) {
+    height: 38px;
+    font-size: 13px;
+  }
+  body.walking main,
+  main {
+    bottom: 12px;
+    left: 18%;
+    right: 48%;
+  }
+  #seat,
+  body.walking #seat {
+    bottom: 94px;
+    right: 0;
+    height: 32px;
+  }
+  #ambient {
+    flex-wrap: wrap;
+  }
+  #chat {
+    max-width: 36vw;
+    font-size: 11px;
+  }
+}

@@ -17,7 +17,7 @@ export function report(g) {
     c.fillRect(64, y, 832, h);
   }
   text("온 스터디카페    /    이용 관리팀", 64, 80, 27);
-  text("좌석번호   C-14", 896, 80, 27, "#595d55", "right");
+  text("좌석번호   " + g.player.id, 896, 80, 27, "#595d55", "right");
   line(110, 5);
   text("스터디카페 퇴실/경위 통지서", 480, 201, 55, "#222822", "center");
   line(245, 4);
@@ -37,7 +37,7 @@ export function report(g) {
     text(v, 885, y + 52, 33, "#252925", "right");
   });
   line(826, 4);
-  text("위와 같이 퇴실 처리합니다.", 64, 915, 32);
+  text("칭호   " + g.title, 64, 915, 32);
   text("사회생활 로그아웃    /    01 스터디카페", 64, 991, 25, "#76796f");
   let s = stamp.getContext("2d");
   s.resetTransform();

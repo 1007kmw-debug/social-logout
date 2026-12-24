@@ -10,6 +10,10 @@
     <div class="ticket">좌석 C-14 <span>01</span></div>
     <h1 id="title">사회생활 로그아웃<span> · 스터디카페</span></h1>
     <p>들키지 않고 과자 1봉지 완식</p>
+    <div class="guide">
+      E 일어서기 · 앉기　 /　드래그로 시점 회전<br />이동 WASD · 방향키 ·
+      조이스틱<br />행동 1–4 · 앉으면 A S W D
+    </div>
     <button id="start" autofocus>
       시작하기 <span aria-hidden="true">→</span>
     </button>
@@ -55,48 +59,13 @@
       <div id="track"></div>
     </div>
   </main>
+  <div id="stick" hidden><div></div></div>
   <footer>
-    <button id="snack">
-      <svg width="44" height="46" viewBox="0 0 48 48">
-        <g transform="rotate(-13 24 24)">
-          <path fill="#e8722e" d="M9 3H39L37 24L39 45H9L11 24Z" />
-          <path stroke="#ffba64" stroke-width="3" d="M10 8H38M10 40H38" />
-          <circle cx="24" cy="24" r="11" fill="#fff5d5" />
-          <ellipse
-            cx="22"
-            cy="22"
-            rx="8"
-            ry="5"
-            fill="#ffba32"
-            transform="rotate(-32 22 22)"
-          />
-          <ellipse
-            cx="27"
-            cy="27"
-            rx="7"
-            ry="4"
-            fill="#f29916"
-            transform="rotate(24 27 27)"
-          />
-        </g></svg
-      ><span id="bite">과자 뜯기</span><kbd>A</kbd>
-    </button>
-    <button id="cough">
-      <svg
-        width="44"
-        height="44"
-        viewBox="0 0 44 44"
-        fill="none"
-        stroke="#5584ac"
-        stroke-width="3.4"
-        stroke-linecap="round"
-      >
-        <path
-          d="M6 17H23A6 6 0 1 0 17 11M3 23H34A5 5 0 1 0 29 18M9 29H24A5 5 0 1 1 19 34"
-        /></svg
-      >기침 빼기<kbd>S</kbd>
-    </button>
-    <button id="defend"><span></span><kbd>D</kbd></button>
+    <button id="seat">일어서기 E</button>
+    <button id="snack"><kbd>A</kbd><span>과자 우걱우걱</span></button>
+    <button id="cough"><kbd>S</kbd><span>헛기침 / 에취</span></button>
+    <button id="ice"><kbd>W</kbd><span>의자 삐걱</span></button>
+    <button id="defend"><kbd>D</kbd><span>타이핑 위장</span></button>
   </footer>
   <div id="result" hidden>
     <div id="sheet">

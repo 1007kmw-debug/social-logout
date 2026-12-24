@@ -1,82 +1,86 @@
+import test from "node:test";
 import assert from "node:assert/strict";
 import { game } from "./game.js";
-function round() {
-  let g = game();
-  for (let i = 0; i < 5000 && g.ending === null; i++) {
-    g.tick(0.1);
-    if (g.watch || g.near) g.action("defend");
-    if (
-      g.noise &&
-      g.time > g.until - g.length + 0.38 &&
-      g.time >= g.lock &&
-      !g.hidden
-    )
-      g.action(g.dry >= 77 && g.food < 95 ? "cough" : "snack");
+import { clear, move, seats } from "./world.js";
+test("같은 프레임에 모든 행동을 연타", () => {
+  for (const key of ["snack", "ice", "cough", "defend"]) {
+    const g = game();
+    for (let i = 0; i < 4; i++) g.action(key);
+    assert.equal(g.counts[key], 4);
+    assert.equal(g.combo, 4);
+    if (key === "defend") assert.equal(g.typos, 3);
+    else assert.ok(g.db > 55);
+    if (key === "snack") assert.equal(g.food, 20);
   }
-  return g;
-}
-let games = Array.from({ length: 500 }, () => round());
-console.log(
-  games.reduce((a, g) => a + g.time, 0) / games.length,
-  new Set(games.map((g) => g.ending)),
-);
-assert.ok(games.every((g) => g.ending === 0 && g.food === 100 && g.chats > 0));
-for (let risk of [65, 66, 95, 96]) {
-  let g = game();
-  g.food = 95;
-  g.risk = risk;
+});
+test("거리, 정적, 소음 보너스 및 반응 전파", () => {
+  const g = game();
+  g.action("snack");
+  assert.equal(g.risk, 4);
+  assert.ok(g.crowd[0].until > g.crowd[4].until);
+  const n = game();
+  n.tick(2);
+  n.action("snack");
+  assert.ok(n.risk < g.risk);
+  const close = game();
+  Object.assign(close.player, { seat: -1, x: 0.4, z: -2.35 });
+  close.action("snack");
+  assert.equal(close.risk, 8);
+  assert.ok(close.crowd[1].heat > close.crowd[0].heat);
+  close.action("snack");
+  assert.ok(close.crowd[1].phones);
+  const far = game();
+  Object.assign(far.player, { seat: -1, x: 3.3, z: 4 });
+  far.action("snack");
+  assert.equal(far.risk, 2);
+});
+test("벽, 파티션, C-14 책상 충돌 및 자리 이동", () => {
+  const g = game(),
+    p = g.player;
+  g.toggleSeat();
+  assert.ok(clear(p.x, p.z));
+  g.toggleSeat();
+  assert.equal(p.seat, 0);
+  g.toggleSeat();
+  move(p, 1.45, 0);
+  g.toggleSeat();
+  assert.equal(p.seat, 2);
+  g.toggleSeat();
+  move(p, -4.05, 0);
+  g.toggleSeat();
+  assert.equal(p.seat, 1);
+  const a = { x: 0, z: 3 };
+  move(a, 0, -50);
+  assert.ok(a.z >= 1.68);
+  const b = { x: 0, z: -3.1 };
+  move(b, 12, 0);
+  assert.ok(b.x < 1.06);
+  move(b, 0, -20);
+  assert.ok(b.z >= -7.8);
+});
+test("채팅 폭주와 사장님 우회 추적", () => {
+  for (const seat of seats) {
+    const g = game();
+    Object.assign(g.player, seat);
+    for (let i = 0; i < 9; i++) g.action("snack");
+    assert.ok(g.manager.chasing && g.chats >= 3);
+    for (let i = 0; i < 400; i++) {
+      g.tick(0.05);
+      assert.ok(clear(g.manager.x, g.manager.z));
+    }
+    assert.equal(g.ending, 3);
+    assert.match(g.reason, /사장님/);
+  }
+});
+test("완식과 야반도주, 최단기 퇴실", () => {
+  const g = game();
   g.tick(2);
-  g.action("snack");
-  assert.equal(g.ending, risk === 96 ? 3 : risk >= 66 ? 1 : 0);
-}
-let g = game();
-g.action("run");
-assert.equal(g.ending, 2);
-g = game();
-g.food = 65;
-g.action("snack");
-for (let i = 0; i < 95; i++) g.tick(0.1);
-assert.equal(g.ending, 3);
-g = game();
-g.food = 5;
-g.dry = 99.99;
-g.tick(0.1);
-assert.equal(g.peak, 97);
-assert.equal(g.dry, 0);
-g = game();
-for (let i = 0; i < 6 && g.ending === null; i++) {
-  g.action("snack");
-  do {
-    g.tick(0.1);
-  } while (g.ending === null && (g.noise || g.time < g.lock));
-}
-assert.equal(g.ending, 3);
-for (const [roll, peak] of [
-  [0.1, 96],
-  [0.3, 83],
-  [0.8, 40],
-]) {
-  const run = game(
-    () => {},
-    () => roll,
-  );
-  run.action("run");
-  assert.equal(run.peak, peak);
-  assert.equal(run.ending, 2);
-}
-const watched = game(
-  () => {},
-  () => 0.5,
-);
-watched.food = 25;
-watched.action("snack");
-for (let i = 0; i < 55; i++) watched.tick(0.1);
-assert.ok(watched.watch);
-watched.action("defend");
-assert.equal(watched.watch, 0);
-assert.equal(watched.risk, 12);
-const finalBite = game();
-finalBite.food = 95;
-finalBite.risk = 41;
-finalBite.action("snack");
-assert.equal(finalBite.ending, 1);
+  for (let i = 0; i < 20; i++) g.action("snack");
+  assert.ok([0, 1].includes(g.ending));
+  const r = game();
+  r.action("run");
+  assert.equal(r.title, "야반도주 성공");
+  const f = game();
+  for (let i = 0; i < 20; i++) f.action("cough");
+  assert.equal(f.title, "스카 최단기 컷");
+});

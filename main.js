@@ -1,3 +1,5 @@
+import { seats, distance } from "./world.js";
+import { controls } from "./controls.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -267,6 +269,7 @@ function mug(p, x, z, m, k = 1) {
   cyl(a, dark, 0, 0.278, 0, 0.135, 0.025, 0.135);
   cyl(a, 0x969893, 0, 0.258, 0, 0.127, 0.012, 0.127);
   cyl(a, dark, 0, 0.297, 0, 0.105, 0.017, 0.105);
+  return a;
 }
 function lamp(p, x, z, dir) {
   cyl(p, white, x, 0.81, z, 0.22, 0.035, 0.22);
@@ -278,8 +281,25 @@ function lamp(p, x, z, dir) {
   p.add(l);
   l.position.set(x + dir * 0.21, 1.43, z);
 }
-let desk = group(scene, 0, 0, 0);
-box(desk, wood, 0, 0.75, -0.8, 3.8, 0.08, 1.36);
+box(scene, 0xe7e3da, 0, 1.6, 4.6, 8, 3.2, 0.1);
+for (const side of [-1, 1])
+  box(scene, 0xebe7df, side * 4, 1.6, 2.9, 0.12, 3.2, 3.9);
+for (let x of [-2.6, 0, 2.6]) {
+  box(scene, bright(0xffffff), x, 3.12, 2, 0.38, 0.05, 1.85);
+  const label = box(
+    scene,
+    sign("정숙   ·   SILENCE", "#36463e", "#fdfbee"),
+    x,
+    1.65,
+    4.52,
+    1.3,
+    0.28,
+    0.02,
+  );
+  label.rotation.y = Math.PI;
+}
+let desk = group(scene, 0, 0, 1.55);
+box(desk, wood, 0, 0.75, -0.8, 1.76, 0.08, 1.36);
 const display = laptop(desk, 0, -1.22, 1.2);
 const homework = paint(
   1024,
@@ -313,7 +333,7 @@ const homework = paint(
   true,
 );
 mug(desk, 0.61, -0.97, 0x49605d, 1.24);
-lamp(desk, -0.98, -1.24, 1);
+lamp(desk, -0.8, -1.24, 1);
 const paper = paint(512, 512, (c) => {
   c.fillStyle = "#fffef6";
   c.fillRect(0, 0, 512, 512);
@@ -379,6 +399,38 @@ bag.add(packet);
 packet.rotation.x = -Math.PI / 2;
 shadow(bag, 0, 0, 0, 0.39, 0.46);
 bag.rotation.y = -0.2;
+const displays = [display];
+for (const [index, seat] of seats.entries()) {
+  const table = index ? group(scene, seat.x, 0, 1.55) : desk;
+  if (index) {
+    box(table, wood, 0, 0.75, -0.8, 1.76, 0.08, 1.36);
+    displays.push(laptop(table, 0, -1.22, 1.2));
+    mug(table, 0.57, -0.87, white);
+    lamp(table, -0.8, -1.24, 1);
+  }
+  for (const side of [-1, 1]) {
+    box(table, wood, side * 0.86, 0.63, -0.8, 0.045, 1.26, 1.36);
+  }
+  box(
+    table,
+    sign(seat.id, "#32463d", "#fff8de", 105),
+    0.57,
+    0.84,
+    -0.18,
+    0.32,
+    0.075,
+    0.02,
+  );
+  box(table, dark, 0, 0.46, 0.32, 0.53, 0.1, 0.5);
+  box(table, dark, 0, 0.79, 0.59, 0.51, 0.65, 0.076);
+  cyl(table, dark, 0, 0.22, 0.32, 0.07, 0.44, 0.07);
+  cyl(table, dark, 0, 0.04, 0.32, 0.46, 0.07, 0.46);
+}
+scene.add(cam);
+const heldMug = mug(cam, 0, 0, 0x49605d, 0.78);
+const heldBag = packet.clone();
+cam.add(heldBag);
+heldBag.scale.setScalar(0.62);
 const people = [];
 function person(x, z, s, i, manager = false) {
   let root = group(scene, x, 0, z),
@@ -389,6 +441,7 @@ function person(x, z, s, i, manager = false) {
     shirt = [
       0x536477, 0xb99579, 0x697763, 0xded7c9, 0x363b46, 0x927364, 0x414a47,
     ][i];
+  const legs = [];
   function limb(a, b, r, m) {
     let v = new T.Vector3(...a),
       u = new T.Vector3(...b),
@@ -492,6 +545,7 @@ function person(x, z, s, i, manager = false) {
       0.08,
       0.16,
     );
+    const start = body.children.length;
     limb(
       [a * 0.54, base, 0],
       [a * 0.54, manager ? 0.49 : base, manager ? 0 : 0.37],
@@ -505,6 +559,12 @@ function person(x, z, s, i, manager = false) {
       dark,
     );
     ball(body, dark, a * 0.54, 0.08, manager ? 0.04 : 0.42, 0.18, 0.16, 0.29);
+    if (manager) {
+      const parts = body.children.slice(start);
+      const pivot = group(body, a * 0.54, base, 0);
+      for (const part of parts) pivot.attach(part);
+      legs.push(pivot);
+    }
   }
   box(head, 0x83574a, 0, -0.099, 0.145, 0.064, 0.007, 0.01);
   ball(head, skin, 0, -0.058, 0.161, 0.038, 0.05, 0.036);
@@ -513,7 +573,22 @@ function person(x, z, s, i, manager = false) {
   bubble.hidden = true;
   bubble.textContent = i % 2 ? "?" : "……";
   document.body.append(bubble);
-  people.push({ root, body, head, bubble, s, manager });
+  const phones = group(head, 0, 0, 0);
+  mesh(
+    phones,
+    new T.TorusGeometry(0.214, 0.021, 8, 24, Math.PI),
+    dark,
+    0,
+    0.005,
+    0,
+    1,
+    1.28,
+    1,
+  );
+  for (let side of [-1, 1])
+    ball(phones, dark, 0.202 * side, -0.02, 0, 0.109, 0.198, 0.185);
+  phones.visible = false;
+  people.push({ root, body, head, bubble, s, manager, phones, legs });
   shadow(scene, x, 0, z, 1.3, 1.1);
 }
 for (let row = 0; row < 3; row++)
@@ -590,8 +665,22 @@ const set = (node, value) => {
   if (node.textContent !== value) node.textContent = value;
 };
 function hud() {
-  let t = g.time,
-    wait = Math.max(0, g.lock - t);
+  const t = g.time,
+    p = g.player,
+    walking = p.seat < 0;
+  document.body.classList.toggle("walking", walking);
+  $("stick").hidden = !walking || !started || g.ending !== null;
+  const near = g.nearestSeat();
+  set(
+    $("seat"),
+    walking
+      ? (near < 0 ? "자리 찾기" : seats[near].id + " 앉기") + " E"
+      : "일어서기 E",
+  );
+  set($("ice").lastElementChild, walking ? "얼음 달그락" : "의자 삐걱");
+  document
+    .querySelectorAll("footer kbd")
+    .forEach((el, i) => set(el, walking ? String(i + 1) : "ASWD"[i]));
   for (let key of ["food", "dry", "risk"]) {
     let value = Math.floor(g[key]) + "%";
     if ($(key).textContent !== value) {
@@ -599,12 +688,14 @@ function hud() {
       $(key).nextElementSibling.style.setProperty("--value", value);
     }
   }
-  set($("act"), g.act + "막");
-  set($("db"), (g.noise?.[2] ?? 40) + " dB");
+  set($("act"), walking ? "이동 중" : p.id);
   set(
-    $("event"),
-    g.noise ? g.noise[0] + " · 지금!" : "정적 · 소음 찬스를 기다리세요",
+    $("db"),
+    Math.round(
+      Math.max(g.noise?.[2] ?? 40, g.db - Math.max(0, t - g.hit - 0.35) * 52),
+    ) + " dB",
   );
+  set($("event"), g.noise ? g.noise[0] + " · 눈치 할인" : "자유 행동");
   set($("seconds"), g.noise ? (g.until - t).toFixed(1) + "초" : "");
   $("ambient").classList.toggle("chance", !!g.noise);
   if (g.noise)
@@ -615,46 +706,22 @@ function hud() {
   set($("notice"), g.noticeEnd > t ? g.notice : "");
   set(
     $("warning"),
-    g.watch
-      ? "옆자리 시선! 타이핑하세요 · " + (g.watch - t).toFixed(1) + "초"
-      : g.hidden
-        ? "숨기는 중 · " + (g.near - t).toFixed(1) + "초"
-        : g.near
-          ? "바로 앞! 과자 숨기기 · " +
-            Math.max(0, g.near - t - 1).toFixed(1) +
-            "초"
-          : g.approach > 0
-            ? "사장님 순찰 · " + (7.46 - g.approach * 5.6).toFixed(1) + "m"
-            : g.dry >= 80
-              ? "기침 임박 · 다음 찬스에 기침을 빼세요"
-              : "",
+    g.manager.chasing
+      ? "사장님 접근 중 · " + distance(p, g.manager).toFixed(1) + "m"
+      : g.dry > 80
+        ? "기침 임박"
+        : "",
   );
   $("chat").hidden = g.chatEnd <= t;
-  set($("chat").lastElementChild, g.chat);
-  $("defend").disabled = g.hidden;
-  $("defend").classList.toggle("urgent", !!(g.watch || g.near));
-  set(
-    $("defend").firstElementChild,
-    g.hidden ? "숨기는 중" : g.near ? "과자 숨기기" : "타이핑 위장",
-  );
-  $("bite").classList.toggle("final", g.food === 95);
-  set(
-    $("bite"),
-    g.food === 95
-      ? "봉지 밑바닥 부스러기 털기"
-      : g.food
-        ? "과자 먹기"
-        : "과자 뜯기",
-  );
-  for (let id of ["snack", "cough"]) {
-    $(id).disabled = !!wait || !!g.near;
-    $(id).style.setProperty("--wait", (wait / 3.05) * 100 + "%");
-  }
+  set($("chat").lastElementChild, g.chat.join("\n"));
 }
-let wasTyping = false,
-  started = false,
-  typingUntil = 0,
+let started = false,
   biteTime = -10;
+const walk = controls(
+  renderer.domElement,
+  () => g,
+  () => started,
+);
 $("intro").showModal();
 $("intro").oncancel = (e) => e.preventDefault();
 $("start").onclick = () => {
@@ -666,8 +733,14 @@ $("start").onclick = () => {
 };
 function crumbs() {
   const v = bag.getWorldPosition(new T.Vector3()).project(cam);
-  const x = Math.max(54, ((1 + v.x) * innerWidth) / 2),
-    y = Math.min(innerHeight * 0.72, ((1 - v.y) * innerHeight) / 2);
+  const inView =
+    g.player.seat >= 0 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 1 && v.z < 1;
+  const x = inView
+      ? Math.max(54, ((1 + v.x) * innerWidth) / 2)
+      : innerWidth * 0.43,
+    y = inView
+      ? Math.min(innerHeight * 0.67, ((1 - v.y) * innerHeight) / 2)
+      : innerHeight * 0.54;
   for (let j = 0; j < 15; j++) {
     const item = document.createElement("div");
     item.className = j ? "crumb" : "gain";
@@ -700,6 +773,7 @@ function advance() {
   prev = now;
   while (dt > 0 && g.ending === null) {
     let step = Math.min(dt, 0.1);
+    walk(step);
     g.tick(step);
     dt -= step;
   }
@@ -712,19 +786,15 @@ function finish() {
   document.querySelector("footer").inert = true;
   $("reset").focus({ preventScroll: true });
 }
-for (let key of ["snack", "cough", "run", "defend"])
+for (const key of ["seat", "snack", "cough", "ice", "defend"])
   $(key).onclick = () => {
+    if (!started || g.ending !== null) return;
     play("unlock");
     advance();
-    const before = g.food,
-      watch = g.watch;
-    g.action(key);
-    if (key === "defend" && !g.near) {
-      if (!watch && g.time >= typingUntil) play("keys", 0, 0.65);
-      typingUntil = g.time + 2.5;
-    }
+    const before = g.food;
+    if (key === "seat") g.toggleSeat();
+    else g.action(key);
     if (g.food > before) {
-      typingUntil = 0;
       biteTime = g.time;
       crumbs();
     }
@@ -735,7 +805,7 @@ for (let key of ["snack", "cough", "run", "defend"])
 $("reset").onclick = () => {
   play("stop");
   g = game(play);
-  typingUntil = 0;
+
   biteTime = -10;
   document.querySelectorAll(".crumb,.gain").forEach((el) => el.remove());
   prev = performance.now();
@@ -748,15 +818,6 @@ $("reset").onclick = () => {
     .querySelector("footer")
     .animate([{ opacity: 0.4 }, { opacity: 1 }], 300);
   hud();
-};
-onkeydown = (e) => {
-  if (!started) return;
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (g.ending !== null) {
-    if (e.code === "KeyR") $("reset").click();
-    return;
-  }
-  $({ KeyA: "snack", KeyS: "cough", KeyD: "defend" }[e.code])?.click();
 };
 document.addEventListener("pointerdown", () => play("unlock"));
 document.addEventListener("visibilitychange", () => {
@@ -774,7 +835,7 @@ $("mute").onclick = () => {
 function resize() {
   cam.aspect = innerWidth / innerHeight;
   mobile = cam.aspect < 0.92;
-  desk.position.z = mobile ? 0.29 : 0;
+
   cam.fov = mobile
     ? Math.min(99, 68 / cam.aspect)
     : Math.max(57, 69 - cam.aspect * 5);
@@ -783,6 +844,12 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
   ready = false;
 }
+let drawnTypos = 0,
+  lastView = "";
+const original = document.createElement("canvas");
+original.width = 1024;
+original.height = 620;
+original.getContext("2d").drawImage(homework.map.image, 0, 0);
 onresize = resize;
 resize();
 function frame() {
@@ -795,74 +862,95 @@ function frame() {
   }
   let age = g.time - g.hit,
     kick = g.kick;
-  const typing = g.time < typingUntil,
+  const p = g.player,
+    typing = g.time < g.typing,
     elapsed = g.time - biteTime;
-  display.material = typing ? homework : screen;
-  bag.visible = !g.hidden && !typing;
-  bag.scale.z = 1 - g.food * 0.004;
-  bag.position.y =
-    typing || g.hidden
-      ? 0.45
-      : 0.835 +
-        0.195 * Math.exp(-elapsed * 3) * Math.abs(Math.sin(elapsed * 12));
-  bag.rotation.x = 0.51 * Math.sin(elapsed * 15) * Math.exp(-elapsed * 4);
-  bag.position.x = mobile ? -0.47 : -0.58;
-  let active =
-    g.ending === null &&
-    (age < 1 || g.react > g.time || g.approach > 0 || !!g.watch);
-  if (typing !== wasTyping) {
-    ready = false;
-    wasTyping = typing;
+  displays.forEach(
+    (d, i) => (d.material = typing && i === p.seat ? homework : screen),
+  );
+  if (typing && g.typos && drawnTypos !== g.typos) {
+    drawnTypos = g.typos;
+    const c = homework.map.image.getContext("2d");
+    c.fillStyle = "#1c2634";
+    c.fillRect(78, 532, 940, 78);
+    c.fillStyle = "#ffaf84";
+    c.fillText("    아망함ㅋㅋㅋ".repeat(Math.min(2, g.typos)) + " ▎", 94, 577);
+    homework.map.needsUpdate = true;
+  } else if (drawnTypos && (!typing || !g.typos)) {
+    drawnTypos = 0;
+    const c = homework.map.image.getContext("2d");
+    c.drawImage(original, 0, 0);
+    homework.map.needsUpdate = true;
   }
-  if (ready && !active && !moving) return;
+  bag.visible = p.seat >= 0 && !typing;
+  bag.scale.z = 1 - g.food * 0.004;
+  bag.position.y = typing
+    ? 0.45
+    : 0.835 + 0.195 * Math.exp(-elapsed * 3) * Math.abs(Math.sin(elapsed * 12));
+  bag.rotation.x = 0.51 * Math.sin(elapsed * 15) * Math.exp(-elapsed * 4);
+  bag.position.x = p.x + (mobile ? -0.47 : -0.58);
+  const view = [p.x, p.z, p.yaw, p.pitch, p.seat, typing].join("/");
+  const active =
+    g.ending === null &&
+    (age < 1 || g.manager.chasing || g.crowd.some((a) => a.until > g.time));
+  if (ready && lastView === view && !active && !moving) return;
+  lastView = view;
   moving = active;
-  let turn = Math.max(0, Math.min(1, (g.react - g.time) * 3, age * 5 + 0.2));
   let shake = kick * Math.sin(age * (kick > 0 ? 27 : 57)) * Math.exp(-age * 6);
-  cam.position.set(
-    kick < 0 ? shake * 0.05 : 0,
-    1.52 + (mobile ? 0.14 : 0),
-    mobile ? 0.57 : 0,
+  cam.position.set(p.x, p.seat < 0 ? 1.69 : mobile ? 1.61 : 1.49, p.z);
+  cam.rotation.set(p.pitch + 0.052 * shake, p.yaw, 0.018 * shake, "YXZ");
+  heldMug.visible = p.seat < 0 && g.lastAction === "ice" && age < 0.86;
+  heldBag.visible = p.seat < 0 && elapsed < 0.86 && !typing;
+  const reach = Math.min(0.18, cam.aspect * 0.18);
+  heldMug.position.set(
+    reach + shake * 0.16,
+    -0.34 - Math.max(0, age - 0.55),
+    -0.41,
   );
-  cam.rotation.set(
-    -0.126 + (kick > 0 ? 0.069 : 0.016) * shake + 0.055 * turn,
-    0,
-    shake * 0.024,
-  );
+  heldMug.rotation.z = -0.15 + shake * 0.65;
+  heldBag.position.set(-reach, -0.135 - Math.max(0, elapsed - 0.55), -0.4);
+  heldBag.rotation.set(-0.28, 0, 0.24 + shake * 0.25);
   cam.updateMatrixWorld();
-  led.visible = g.risk >= 70 || g.react > g.time;
-  for (let [index, a] of people.entries()) {
+  led.visible = g.risk >= 62;
+  for (const [index, a] of people.entries()) {
     if (a.manager) {
-      let p = g.approach;
+      const m = g.manager;
       a.root.position.set(
-        -0.76 * (1 - p),
-        p > 0 ? 0.023 * Math.abs(Math.sin(g.time * 5.7)) : 0,
-        -7.46 + p * 5.6,
+        m.x,
+        m.chasing ? 0.027 * Math.abs(Math.sin(g.time * 6)) : 0,
+        m.z,
       );
-      a.root.rotation.y = g.retreat ? Math.PI : 0;
+      a.legs.forEach(
+        (leg, i) =>
+          (leg.rotation.x = m.chasing
+            ? (i ? 1 : -1) * 0.24 * Math.sin(g.time * 6)
+            : 0),
+      );
+      a.root.rotation.y = Math.atan2(p.x - m.x, p.z - m.z);
       continue;
     }
-    let attention =
-      g.watch && index === g.student
-        ? Math.min(1, (2.65 - g.watch + g.time) / 1.8)
-        : 0;
-    let gaze = Math.max(attention, turn);
-    let angle = a.s * 1.57,
-      target = Math.atan2(-a.root.position.x, -a.root.position.z);
-    a.root.rotation.y = angle + (target - angle) * gaze * (a.custom ? 1 : 0.49);
-    a.head.rotation.y = (target - angle) * gaze * 0.51;
-    a.head.rotation.x = 0.11 * (1 - gaze) + 0.18 * Math.sin(gaze * Math.PI);
-    a.bubble.hidden = gaze < 0.25;
+    const npc = g.crowd[index];
+    a.phones.visible = npc.phones;
+    const gaze = Math.max(0, Math.min(1, (npc.until - g.time) * 3));
+    const angle = (a.s * Math.PI) / 2,
+      target = Math.atan2(p.x - npc.x, p.z - npc.z);
+    const delta = Math.atan2(
+      Math.sin(target - angle),
+      Math.cos(target - angle),
+    );
+    a.root.rotation.y = angle + delta * gaze * (a.custom ? 1 : 0.59);
+    a.head.rotation.y = delta * gaze * 0.41;
+    a.head.rotation.x = 0.11 - gaze * 0.24;
+    const v = a.root.position.clone();
+    v.y = 1.6;
+    v.project(cam);
+    a.bubble.hidden =
+      gaze < 0.2 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1;
     if (!a.bubble.hidden) {
-      let v = a.root.position.clone();
-      v.y = 1.59;
-      v.project(cam);
       a.bubble.style.left =
-        Math.max(23, Math.min(innerWidth - 23, (1 + v.x) * innerWidth * 0.5)) +
+        Math.max(25, Math.min(innerWidth - 25, ((1 + v.x) * innerWidth) / 2)) +
         "px";
-      a.bubble.style.top =
-        (1 - v.y) * innerHeight * 0.5 -
-        (a.root.position.z < -5 ? 36 : 0) +
-        "px";
+      a.bubble.style.top = ((1 - v.y) * innerHeight) / 2 - index * 7 + "px";
     }
   }
   renderer.render(scene, cam);
