@@ -1,3 +1,6 @@
+import { inventory } from "./items.js";
+import { pack, commute, studying, occupied } from "./departure.js";
+import { script, slips, interrupt } from "./disruption.js";
 import { sandbox } from "./sandbox.js";
 import { incidents, nonsense } from "./incidents.js";
 import { react, outbox } from "./reactions.js";
@@ -15,23 +18,11 @@ export const endings = [
 ];
 import { seats, students, distance, move, route } from "./world.js";
 export const notes = [
-  "조금만 조용히 부탁드립니다. (두 번째)",
-  "과자 드실 거면 휴게실 이용 부탁드려요 ^^",
-  "저기요 여기 스카거든요… 네…",
-  "키보드 소리랑 감자칩 소리가 구분이 안 돼요",
-];
-const chatter = [
-  ["고시생1", "혹시 감자칩 파티 중이세요?"],
-  ["토익990", "맛있으면 한 입만요"],
-  ["익명", "ASMR 찍으시는 줄 알았어요"],
-  ["총무", "CCTV 확인하겠습니다"],
-  ["공시생", "봉지도 열람실 이용권 끊었나요?"],
-];
-const complaints = [
-  "…저기요",
-  "아 진짜",
-  "감자칩 냄새 나는데요",
-  "노캔 뚫렸네",
+  "조금만 조용히 부탁드립니다.",
+  "여기 열람실입니다.",
+  "매너 모드 부탁드려요.",
+  "사장님께 말씀드릴게요.",
+  ...slips,
 ];
 export function game(sound = () => {}, random = Math.random) {
   let next = 2,
@@ -48,6 +39,8 @@ export function game(sound = () => {}, random = Math.random) {
     stickies = outbox(random);
   const g = {
     time: 0,
+    closed: 0,
+    departed: 0,
     food: 0,
     dry: 0,
     risk: 0,
@@ -81,6 +74,7 @@ export function game(sound = () => {}, random = Math.random) {
     crowd: students.map((p, i) => ({
       ...p,
       id: "B-0" + (i + 1),
+      originalSeat: "B-0" + (i + 1),
       line: "",
       heat: 0,
       reaction: null,
@@ -97,6 +91,7 @@ export function game(sound = () => {}, random = Math.random) {
   const p = g.player,
     m = g.manager;
   g.events = incidents(g, random, sound, note, post, deliver);
+  g.inventory = inventory(g, { alert: disturb, note, addRisk, sound });
   g.sandbox = sandbox(g, {
     random,
     sound,
@@ -104,17 +99,39 @@ export function game(sound = () => {}, random = Math.random) {
     post,
     deliver,
     addRisk,
-    alert: () =>
-      react(
-        g,
-        g.crowd
-          .map((a) => ({ a, d: distance(p, a) }))
-          .sort((a, b) => a.d - b.d),
-        0,
-        random,
-        complaints,
-      ),
+    alert: disturb,
   });
+  function disturb(key, combo = 0) {
+    const nearby = g.crowd
+      .filter((a) => studying(g, a))
+      .map((a) => ({ a, d: distance(p, a) }))
+      .sort((a, b) => a.d - b.d);
+    const story = script(key);
+    const target = g.sandbox.target();
+    const aimed = nearby.findIndex(({ a }) => a === target);
+    if (aimed > 0) nearby.unshift(...nearby.splice(aimed, 1));
+    react(g, nearby, combo, random, story.lines);
+    if (aimed >= 0) interrupt(g, target, key);
+    if (key === "cough")
+      for (const { a, d } of nearby)
+        if (d < 2.6 && a.reaction) a.maskUntil = a.reaction.reply + 5;
+    if (key === "alarm")
+      for (const { a } of nearby.slice(0, 3))
+        if (a.reaction) a.checkPhone = a.reaction.reply;
+
+    if (nearby.length && (nearby[0].a.heat >= 6 || g.risk >= 33)) {
+      const i = messageIndex++ % 3;
+      post(
+        nearby[0].a.id,
+        [
+          story.message,
+          "아까부터 " + story.name + " 때문에 집중이 안 돼요.",
+          "총무님, " + story.name + " 관련해서 확인 부탁드려요.",
+        ][i],
+        2,
+      );
+    }
+  }
   g.directPrank = (n) => {
     if (g.prank || n === g.gathering) return action("prank");
     prank(n);
@@ -143,7 +160,7 @@ export function game(sound = () => {}, random = Math.random) {
     let nearest = null,
       d = 1.45;
     for (const a of g.crowd) {
-      if (g.visit?.npc === a || g.time < a.away) continue;
+      if (!studying(g, a)) continue;
       const r = distance(a, p);
       if (r < d) {
         nearest = a;
@@ -165,6 +182,7 @@ export function game(sound = () => {}, random = Math.random) {
       sound("crinkle");
       return;
     }
+    if (victim?.closeAt) return note("이미 짐을 싸고 있습니다.");
     if (!victim) return note("카공족 옆에서 F를 누르세요");
     g.prank = { victim, start: g.time, framed: false };
     g.typing = 0;
@@ -174,7 +192,9 @@ export function game(sound = () => {}, random = Math.random) {
     addRisk(6);
   }
   function nearestSeat() {
-    return seats.findIndex((s) => distance(s, p) < 1.2 && p.z > 1.55);
+    return seats.findIndex(
+      (s, i) => !occupied(g, i) && distance(s, p) < 1.2 && p.z > 1.55,
+    );
   }
   function toggleSeat() {
     if (g.ending !== null) return;
@@ -196,36 +216,53 @@ export function game(sound = () => {}, random = Math.random) {
   function finish(n, msg) {
     if (n === 3 && g.time <= 420) g.achievements.add("당일권 7분 사용");
     g.ending = n;
-    g.reason = msg;
+    g.reason =
+      g.departed === 6 && n === 2
+        ? "이용자 전원이 귀가했습니다. 이제 공부하세요."
+        : n === 2 && g.closed >= 3
+          ? "세 명의 공부를 끝내고 유유히 퇴실했습니다."
+          : msg;
     g.title =
-      n === 2
-        ? "야반도주 성공"
-        : n === 0 && g.risk < 40
-          ? "무음 닌자 완식"
-          : n === 3 && g.time < 12
-            ? "스카 최단기 컷"
-            : g.chats >= 10
-              ? "오픈채팅 전설"
-              : g.counts.ice > g.counts.snack
-                ? "인간 마라카스"
-                : g.counts.cough > g.counts.snack
-                  ? "재채기 장인"
-                  : g.counts.defend > g.counts.snack
-                    ? "과제 위장왕"
-                    : "과자 빌런";
+      g.departed === 6 && n === 2
+        ? "정숙한 스터디카페"
+        : n === 2 && g.closed >= 3
+          ? "열람실 조기 종강"
+          : n === 2
+            ? "야반도주 성공"
+            : n === 0 && g.risk < 40
+              ? "무음 닌자 완식"
+              : n === 3 && g.time < 12
+                ? "스카 최단기 컷"
+                : g.chats >= 10
+                  ? "오픈채팅 전설"
+                  : g.counts.ice > g.counts.snack
+                    ? "인간 마라카스"
+                    : g.counts.cough > g.counts.snack
+                      ? "재채기 장인"
+                      : g.counts.defend > g.counts.snack
+                        ? "과제 위장왕"
+                        : "과자 빌런";
     sound("stop");
     if (n === 3) sound("excuse_me");
   }
-  function addRisk(cost) {
+  function addRisk(cost, cause) {
     if (cost > 0) g.life.disturbances++;
     g.risk = Math.min(100, g.risk + cost);
     const index = Math.floor(g.risk / 20) - 1;
-    if (index >= 0 && index < notes.length && index > stickyIndex) {
-      const from = g.crowd.reduce((a, b) =>
-        distance(p, a) <= distance(p, b) ? a : b,
-      );
+    if (index >= 0 && index < 4 && index > stickyIndex) {
+      const from = g.crowd
+        .filter((n) => studying(g, n))
+        .reduce(
+          (a, b) => (!a || distance(p, a) > distance(p, b) ? b : a),
+          null,
+        );
       stickyIndex = index;
-      stickies.send(g.time, { index, from: from.id, seat: p.id });
+      if (from)
+        stickies.send(g.time, {
+          index: cause ? notes.indexOf(script(cause).message) : index,
+          from: from.id,
+          seat: p.id,
+        });
     }
     if (g.risk >= 100) finish(3, "눈치 100% · 민원이 접수됐습니다.");
     else if (g.risk >= 62) m.chasing = true;
@@ -304,7 +341,7 @@ export function game(sound = () => {}, random = Math.random) {
     if (key === "snack") {
       g.typing = 0;
       const partner = g.crowd.find(
-        (n) => n.role === "먹방 공범" && !(n.away > g.time),
+        (n) => n.role === "먹방 공범" && studying(g, n),
       );
       if (partner) {
         partner.perform = t + 2;
@@ -336,9 +373,11 @@ export function game(sound = () => {}, random = Math.random) {
       if (distance(p, m) < 1.35) g.achievements.add("사장님 코앞 기침");
     }
     const nearby = g.crowd
+      .filter((n) => studying(g, n))
       .map((a) => ({ a, d: distance(p, a) }))
       .sort((a, b) => a.d - b.d);
-    const close = p.seat < 0 && Math.min(nearby[0].d, distance(m, p)) < 1.35;
+    const close =
+      p.seat < 0 && Math.min(nearby[0]?.d ?? Infinity, distance(m, p)) < 1.35;
     const quiet = p.z < -7 || Math.abs(p.x) > 3.1 || p.z > 3.45;
     const factor = close ? 2 : quiet ? 0.5 : 1;
     const amount = intervention
@@ -348,11 +387,8 @@ export function game(sound = () => {}, random = Math.random) {
           Math.round((cost + combo * 0.65) * factor * (g.noise ? 0.3 : 1)),
         );
     if (g.noise) g.lucky++;
-    react(g, nearby, combo, random, complaints);
-    if (nearby[0].a.heat >= 6 || g.risk >= 33) {
-      const i = messageIndex++ % chatter.length;
-      post(...chatter[i], i === 4 ? 3 : 2);
-    }
+    const cause = key === "ice" && p.seat >= 0 ? "chair" : key;
+    disturb(cause, combo);
     note(
       (g.noise ? "꿀! " : "") +
         label +
@@ -362,7 +398,7 @@ export function game(sound = () => {}, random = Math.random) {
         "%" +
         (close ? " (2배)" : quiet ? " (구석)" : ""),
     );
-    addRisk(amount);
+    addRisk(amount, cause);
     if (g.ending !== null) return;
     if (key === "snack") {
       g.food += 5;
@@ -389,6 +425,15 @@ export function game(sound = () => {}, random = Math.random) {
       g.prank.reply = Infinity;
     }
     for (const a of g.crowd) {
+      if (t >= a.putOn) a.phones = true;
+      if (!a.closed && t >= a.closeAt) {
+        pack(g, a, post);
+        sound("pen");
+        note(a.id + " · 노트북 닫음 " + g.closed + "/3");
+
+        if (g.closed === 3) g.achievements.add("열람실 조기 종강");
+      }
+      commute(g, a, sound, note);
       const r = a.reaction;
       if (!r) continue;
       if (!r.answered && t >= r.reply) {
@@ -398,7 +443,7 @@ export function game(sound = () => {}, random = Math.random) {
           nextSigh = t + 1.42;
         }
       }
-      if (t >= r.release && a.heat >= 3) a.phones = true;
+      if (t >= r.release && a.heat >= 3 && !a.beat) a.phones = true;
       if (t >= r.end) a.reaction = null;
     }
     const message = messages.take(t);

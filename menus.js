@@ -60,7 +60,8 @@ export function menus(state, reset, act, chat) {
   $("prank").onclick = () => {
     const g = state(),
       n = g.sandbox.target();
-    if (g.prank || !n) return act(null, -1);
+    if (g.prank) return act(null, -1);
+    if (!n) return;
     show(
       n === g.manager ? "사장님" : n.seat || n.id,
       g.sandbox.choices(n),
@@ -70,7 +71,7 @@ export function menus(state, reset, act, chat) {
   for (const id of ["expose", "mom", "erase", "vote"])
     $(id).onclick = () => chat(id);
   menu.onkeydown = (e) => {
-    if (["KeyQ", "KeyF"].includes(e.code)) {
+    if (["KeyQ", "KeyF", "KeyR"].includes(e.code)) {
       e.stopPropagation();
       menu.close();
     }

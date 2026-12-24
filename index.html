@@ -9,11 +9,13 @@
   <dialog id="intro" aria-labelledby="title">
     <div class="ticket">좌석 C-14 <span>01</span></div>
     <h1 id="title">사회생활 로그아웃<span> · 스터디카페</span></h1>
-    <p>들키지 않고 과자 1봉지 완식</p>
+    <p>과자 한 봉지 완식 또는 3명 공부 중단 후 도망가기</p>
     <div class="guide">
       화면 클릭으로 마우스 잠금 · Esc 해제<br />드래그로 둘러보기 · E 일어서기 /
-      앉기<br />이동 WASD · 방향키 · 조이스틱<br />행동 1–4 · 앉으면 A S W D<br />F
-      대상 행동 · C 전체방 · Q 행동 메뉴
+      앉기<br />이동 WASD · 방향키 · 조이스틱<br />착석 A S W D · 서서 1–5 물건
+      선택<br />F 대상 행동 · C 전체방 · R 행동 메뉴<br />좌클릭 사용 · 우클릭
+      보조 · Q 빈손 · E 다시 들기<br />Shift 빠르게 · Ctrl 낮추기<br />가까이서
+      한 사람을 보고, 반응할 때마다 다시 방해하기
     </div>
     <label for="goal">오늘의 공부 목표</label>
     <input id="goal" maxlength="24" placeholder="예) 토익 950점 달성" />
@@ -27,7 +29,7 @@
     <div id="options"></div>
     <button id="back">닫기</button>
   </dialog>
-  <button id="quick" hidden>행동 Q</button>
+  <button id="quick" hidden>행동 R</button>
   <div id="caption" hidden></div>
   <header>
     <section id="meters">
@@ -117,6 +119,10 @@
   <div id="stick" hidden><div></div></div>
   <footer>
     <button id="seat">일어서기 E</button>
+    <div id="inventory">
+      <div id="slots"></div>
+      <button id="primary"></button><button id="secondary"></button>
+    </div>
     <button id="snack"><kbd>A</kbd><span>과자 우걱우걱</span></button>
     <button id="cough"><kbd>S</kbd><span>헛기침 / 에취</span></button>
     <button id="ice"><kbd>W</kbd><span>의자 삐걱</span></button>

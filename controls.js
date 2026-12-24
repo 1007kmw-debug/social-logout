@@ -59,7 +59,16 @@ export function controls(canvas, state, active) {
   const taps = new Map();
   const keys = ["snack", "cough", "ice", "defend"];
   window.onkeydown = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !active()) return;
+    if (
+      (e.ctrlKey &&
+        !e.code.startsWith("Control") &&
+        !e.code.startsWith("Arrow") &&
+        !locked()) ||
+      e.metaKey ||
+      e.altKey ||
+      !active()
+    )
+      return;
     const g = state(),
       k = e.code;
     if (k === "Escape" && locked()) {
@@ -76,7 +85,28 @@ export function controls(canvas, state, active) {
       if (!e.repeat) document.getElementById(response).click();
       return;
     }
-    if (k === "KeyQ") {
+    if (g.player.seat < 0) {
+      if (e.ctrlKey && locked()) e.preventDefault();
+      if (/^Digit[1-5]$/.test(k)) {
+        if (!e.repeat) g.inventory.select(Number(k.at(-1)) - 1);
+        return;
+      }
+      if (k === "KeyQ") {
+        if (!e.repeat) document.getElementById("empty").click();
+        return;
+      }
+      if (k === "KeyE" && g.hand.index < 0 && g.nearestSeat() < 0) {
+        g.inventory.select(g.hand.last);
+        return;
+      }
+      if (
+        ["ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight"].includes(k)
+      ) {
+        held.add(k);
+        return;
+      }
+    }
+    if (k === "KeyR" || k === "KeyQ") {
       if (!e.repeat) document.getElementById("quick").click();
       return;
     }
@@ -119,7 +149,20 @@ export function controls(canvas, state, active) {
   };
   canvas.style.touchAction = stick.style.touchAction = "none";
   // A short primary click locks the mouse. A drag never requests lock.
+  canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
+    if (
+      playing() &&
+      state().player.seat < 0 &&
+      e.pointerType === "mouse" &&
+      (locked() || e.button === 2)
+    ) {
+      if (e.button === 0 || e.button === 2)
+        document
+          .getElementById(e.button === 2 ? "secondary" : "primary")
+          .click();
+      return;
+    }
     if (!playing() || locked() || look || e.button !== 0) return;
     if (document.querySelector("#lookPanel").matches(":popover-open")) return;
     look = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
@@ -208,7 +251,15 @@ export function controls(canvas, state, active) {
       );
     const x = dx + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
       z = dz + key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
-    move(p, ...travel(p.yaw, x, z, dt), g.manager);
+    const crouch = held.has("ControlLeft") || held.has("ControlRight");
+    const fast = held.has("ShiftLeft") || held.has("ShiftRight");
+    p.lower =
+      ((p.lower || 0) - Number(crouch)) * Math.exp(-14 * dt) + Number(crouch);
+    move(
+      p,
+      ...travel(p.yaw, x, z, dt * (crouch ? 0.46 : fast ? 1.58 : 1)),
+      g.manager,
+    );
   }
   return { step, reset };
 }

@@ -7,6 +7,7 @@ export const nonsense = [
 ];
 export const whispers = ["야 이거 봐봐ㅋㅋ", "속닥속닥", "진짜로??"];
 const reasons = {
+  "열람실 조기 종강": "본인 외 세 분의 공부 계획까지 마무리해 주셨습니다.",
   "기싸움 합격": "사장님이 먼저 시선을 피했습니다. 물은 안 드셨습니다.",
   공동정범: "전 좌석에 감자칩이 배급되어 최초 개봉자를 찾지 못했습니다.",
   "여론조작 실패": "익명 제보 감사합니다. 좌석 번호도 잘 보입니다.",
@@ -134,10 +135,14 @@ export function incidents(g, random, sound, note, post, deliver) {
       const options = g.crowd.filter(
         (n) =>
           !(n.away > t) &&
+          !n.desk &&
+          !n.closed &&
+          !n.gone &&
           n.id !== lastSeat &&
           n !== g.prank?.victim &&
           n !== g.visit?.npc,
       );
+      if (!options.length) return;
       const host = options[Math.floor(random() * options.length)];
       appearances++;
       lastSeat = host.id;
@@ -192,12 +197,19 @@ export function incidents(g, random, sound, note, post, deliver) {
       g.risk >= thresholds[0] &&
       t >= nextVisit
     ) {
-      const kind = visits[0];
+      const slot = visits.findIndex(
+        (kind) => kind !== "chip" || g.counts.snack > 0,
+      );
+      if (slot < 0) return;
+      const kind = visits[slot];
       const candidates = g.crowd
         .slice(0, 4)
         .filter(
           (n) =>
             !(n.away > t) &&
+            !n.desk &&
+            !n.closed &&
+            !n.beat &&
             n.id !== g.gathering?.seat &&
             n !== g.prank?.victim,
         );
@@ -210,7 +222,7 @@ export function incidents(g, random, sound, note, post, deliver) {
       const dest = { x: seat.x + side * 0.65, z: 1.74 };
       const path = route(home, dest);
       path.push(dest);
-      visits.shift();
+      visits.splice(slot, 1);
       thresholds.shift();
       g.visit = {
         npc,

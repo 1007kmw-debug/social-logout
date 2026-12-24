@@ -1,3 +1,5 @@
+import { studying } from "./departure.js";
+import { extraCauses } from "./disruption.js";
 import { distance } from "./world.js";
 import { canAim } from "./incidents.js";
 
@@ -12,6 +14,8 @@ export const actions = [
   ["공부하는 척", "keys", 46, 0, "1페이지 정독 중 · 움직이면 중단"],
 ];
 export const badges = [
+  "열람실 조기 종강",
+  "정숙한 스터디카페",
   "스카 자경단",
   "누명 씌우기 성공",
   "배신자 목격",
@@ -47,7 +51,7 @@ const lines = [
   "자리 맡아 주세요.",
   "공부법 영상만 4시간째",
   "키보드 좀 조용히요.",
-  "한 입만요.",
+  "저도 간식 시간입니다.",
 ];
 export function sandbox(
   g,
@@ -129,17 +133,13 @@ export function sandbox(
       g.typing = 0;
       return;
     }
-    alert();
-    addRisk(Math.ceil(cost * (g.noise && i !== 5 ? 0.3 : 1)));
+    alert(extraCauses[i]);
+    addRisk(Math.ceil(cost * (g.noise && i !== 5 ? 0.3 : 1)), extraCauses[i]);
   }
   function target() {
     if (p.seat >= 0) return null;
     const a = g.gathering;
-    const list = [
-      ...stations,
-      m,
-      ...g.crowd.filter((n) => !(n.away > g.time) && n !== g.visit?.npc),
-    ];
+    const list = [...stations, m, ...g.crowd.filter((n) => studying(g, n))];
     if (a?.phase === "talk") list.push(a);
     const score = (n) =>
       distance(p, n) +
@@ -163,11 +163,27 @@ export function sandbox(
         "기출문제 보여주기",
         ...(n.bag ? [] : ["봉지 씌우기"]),
       ];
-    return ["과자 나눠주기", "봉지 씌우기"];
+    return [
+      "과자 나눠주기",
+      "봉지 씌우기",
+      ...(n.closed ? [] : ["옆에서 볼펜 딸깍"]),
+    ];
   }
   function interact(n, i) {
     if (!n || target() !== n) return note("대상이 이동했습니다.");
     const label = choices(n)[i];
+    if (label === "옆에서 볼펜 딸깍") {
+      sound("pen");
+      g.hit = g.time;
+      g.db = 54;
+      g.peak = Math.max(54, g.peak);
+      g.kick = 0.24;
+      g.lastAction = "pen";
+      alert("pen");
+      note(n.id + " 옆에서 딸깍");
+      addRisk(g.noise ? 1 : 4, "pen");
+      return;
+    }
     if (label === "봉지 씌우기") return g.directPrank(n);
     if (n === stations[0]) {
       if (distance(n, m) > 2) return note("관리실 · 순찰 중입니다.");
@@ -206,8 +222,8 @@ export function sandbox(
       g.events.pressure([18, 25, 100][i]);
       return;
     }
-    if (s.shared.has(n.id)) return note("이미 한 개 받으셨습니다.");
-    s.shared.add(n.id);
+    if (s.shared.has(n.originalSeat)) return note("이미 한 개 받으셨습니다.");
+    s.shared.add(n.originalSeat);
     say(n, "저는 안 먹… 감사합니다.");
     sound("crinkle");
     relax(4);
@@ -320,6 +336,7 @@ export function sandbox(
     )
       return;
     const k = roles.indexOf(n.role);
+    if (!studying(g, n) || n.reaction || n.beat) return;
     say(n, lines[k]);
     n.perform = t + 4;
     if (k === 0) {

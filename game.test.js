@@ -320,6 +320,7 @@ test("옆자리 방문, 한 개만 먹고 복귀와 귀마개 투하", () => {
     () => {},
     () => 0.25,
   );
+  g.action("snack");
   g.risk = 46;
   g.player.yaw = 1.4;
   advanceSeconds(g, 32);
@@ -484,4 +485,104 @@ test("입구 양쪽 관리실과 키오스크를 시선으로 선택한다", () 
   assert.equal(kiosk.id, "키오스크");
   assert.equal(g.sandbox.interact(kiosk, 0), "reset");
   assert.ok(g.achievements.has("퇴실 후 재입실"));
+});
+
+test("기침과 의자 소리만 낸 판에서 감자칩 민원이나 배신자가 생기지 않는다", () => {
+  const g = game(
+    () => {},
+    () => 0.25,
+  );
+  for (const key of [
+    "cough",
+    "ice",
+    "cough",
+    "ice",
+    "cough",
+    "ice",
+    "cough",
+    "ice",
+  ]) {
+    g.action(key);
+    for (const n of g.crowd) assert.doesNotMatch(n.line, /감자칩|과자|봉지/);
+  }
+  advanceSeconds(g, 32);
+  assert.doesNotMatch(JSON.stringify(g.chat), /감자칩|과자|봉지|드셨는데요/);
+  assert.ok(!g.achievements.has("배신자 목격"));
+  assert.ok(g.earplugs);
+});
+test("가까운 학생 세 명에게 볼펜 장난, 반응과 노트북 닫기 후 퇴실", () => {
+  const g = game(
+    () => {},
+    () => 0.65,
+  );
+  g.toggleSeat();
+  for (const n of [g.crowd[0], g.crowd[1], g.crowd[5]]) {
+    Object.assign(g.player, {
+      x: 0,
+      z: n.z,
+      yaw: (-Math.sign(n.x) * Math.PI) / 2,
+    });
+    for (let i = 1; i <= 3; i++) {
+      g.sandbox.interact(n, 2);
+      assert.equal(n.beat, i);
+      advanceSeconds(g, 2.8);
+      if (i === 2) assert.ok(n.phones);
+    }
+    assert.ok(n.closed);
+  }
+  assert.equal(g.closed, 3);
+  g.action("run");
+  assert.equal(g.title, "열람실 조기 종강");
+});
+
+test("이동한 학생은 이전 장난을 기억하고 다시 방해받으면 출입문으로 나간다", () => {
+  const g = game(
+    () => {},
+    () => 0.65,
+  );
+  g.toggleSeat();
+  const n = g.crowd[0];
+  Object.assign(g.player, { x: 0, z: n.z, yaw: Math.PI / 2 });
+  for (let i = 0; i < 3; i++) {
+    g.inventory.use();
+    advanceSeconds(g, 2.85);
+  }
+  assert.equal(g.closed, 1);
+  advanceSeconds(g, 1.5);
+  assert.ok(n.trip);
+  const reserved = n.destination;
+  advanceSeconds(g, 9);
+  assert.equal(n.desk, reserved);
+  assert.equal(n.memory.length, 3);
+  Object.assign(g.player, { x: n.x, z: n.z + 0.6, yaw: 0 });
+  assert.equal(g.nearestSeat(), -1);
+  g.inventory.select(3);
+  g.inventory.use(true);
+  assert.match(n.line, /따라오세요/);
+  advanceSeconds(g, 3);
+  g.inventory.use();
+  advanceSeconds(g, 15);
+  assert.equal(n.gone, true);
+  assert.equal(g.departed, 1);
+  assert.equal(g.closed, 1);
+  assert.equal(g.nearestSeat(), reserved);
+  assert.equal(n.memory.length, 5);
+});
+test("물건 기본·보조 동작이 각기 다른 원인을 남긴다", () => {
+  for (const [i, pair] of [
+    ["pen", "tap"],
+    ["snack", "rustle"],
+    ["ice", "straw"],
+    ["buzz", "alarm"],
+    ["page", "slam"],
+  ].entries()) {
+    for (const [alt, key] of pair.entries()) {
+      const g = game();
+      g.toggleSeat();
+      Object.assign(g.player, { x: 0, z: -2.35, yaw: Math.PI / 2 });
+      g.inventory.select(i);
+      g.inventory.use(!!alt);
+      assert.equal(g.crowd[0].cause, key);
+    }
+  }
 });

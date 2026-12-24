@@ -1,3 +1,6 @@
+import { pointingHand, holdingHand } from "./hands.js";
+import { portrait, dress } from "./portraits.js";
+import { items } from "./items.js";
 import { menus, menuHud, remember } from "./menus.js";
 import { actions, stations } from "./sandbox.js";
 import { nonsense, whispers } from "./incidents.js";
@@ -450,15 +453,11 @@ const hoodMaterials = [
   wrapper,
 ];
 const people = [];
-function person(x, z, s, i, manager = false, extra = false) {
+function person(x, z, s, i, manager = false, extra = false, uniform = false) {
   let root = group(scene, x, 0, z),
     body = group(root, 0, 0, 0),
     base = manager ? 0.93 : 0.54;
-  let skin = 0xe2b493,
-    hair = [0x211f20, 0x36251d, 0x19181a][i % 3],
-    shirt = [
-      0x536477, 0xb99579, 0x697763, 0xded7c9, 0x363b46, 0x927364, 0x414a47,
-    ][i];
+  const skin = 0xe2b493;
   const legs = [],
     hands = [],
     buds = [],
@@ -481,53 +480,28 @@ function person(x, z, s, i, manager = false, extra = false) {
       u.sub(v).normalize(),
     );
   }
-  const padded = [1, 3, 5].includes(i);
-  ball(body, shirt, 0, base + 0.29, 0, 0.46, 0.68, 0.32);
-  if (padded) {
-    for (let j = 0; j < 5; j++)
-      ball(body, shirt, 0, base + 0.07 + j * 0.108, 0, 0.495, 0.185, 0.37);
-    cyl(body, shirt, 0, base + 0.56, 0, 0.32, 0.115, 0.3);
-    box(body, dark, 0, base + 0.3, 0.18, 0.013, 0.49, 0.012);
-  } else if (i !== 6) {
-    ball(body, shirt, 0, base + 0.477, -0.133, 0.46, 0.288, 0.24);
-    const collar = mesh(
-      body,
-      new T.TorusGeometry(0.146, 0.047, 8, 22),
-      shirt,
-      0,
-      base + 0.526,
-      0,
-      1,
-      1,
-      1,
-    );
-    collar.rotation.x = 1.38;
-    for (let side of [-1, 1])
-      cyl(body, white, side * 0.07, base + 0.432, 0.154, 0.009, 0.184, 0.009);
-  }
-  cyl(body, skin, 0, base + 0.58, 0, 0.14, 0.19, 0.14);
+  const sleevePart = dress(body, i, base, uniform);
+  cyl(body, skin, 0, base + 0.58, 0, 0.117, 0.19, 0.117);
   let head = group(body, 0, base + 0.735, 0.035);
-  head.scale.set(0.68, 0.76, 0.74);
-  if (i % 2 === 0) box(head, dark, 0, -0.026, 0.182, 0.045, 0.009, 0.012);
-  ball(head, skin, 0, 0, 0, 0.34, 0.393, 0.337);
-  ball(head, hair, 0, 0.092, -0.018, 0.372, 0.28, 0.37);
-  ball(head, hair, 0, 0.026, -0.076, 0.37, 0.335, 0.25);
-  if (i === 1 || i === 4) ball(head, hair, 0, -0.11, -0.128, 0.39, 0.6, 0.24);
-  if (i === 3) ball(head, hair, 0, 0.196, -0.13, 0.2, 0.19, 0.19);
-  for (let side of [-1, 1]) {
-    ball(head, skin, 0.162 * side, -0.025, 0, 0.053, 0.095, 0.059);
-    ball(head, dark, 0.067 * side, -0.024, 0.153, 0.024, 0.015, 0.012);
-    box(head, hair, 0.068 * side, 0.003, 0.155, 0.076, 0.013, 0.009);
-    if (i % 2 === 0) {
+  head.scale.set(
+    i === 6 ? 0.625 : i === 2 ? 0.615 : 0.59,
+    i === 6 ? 0.7 : i === 3 ? 0.655 : 0.68,
+    0.67,
+  );
+  portrait(head, i);
+  const glasses = i === 0 || i === 4;
+  if (glasses) box(head, dark, 0, -0.023, 0.186, 0.046, 0.006, 0.008);
+  for (const side of [-1, 1]) {
+    if (glasses) {
       mesh(
         head,
-        new T.TorusGeometry(0.059, 0.006, 6, 24),
+        new T.TorusGeometry(0.054, 0.004, 6, 24),
         dark,
-        side * 0.077,
+        side * 0.073,
         -0.031,
         0.182,
         1,
-        0.81,
+        0.7,
         1,
       );
       box(head, dark, side * 0.14, -0.019, 0.083, 0.012, 0.011, 0.206);
@@ -538,26 +512,14 @@ function person(x, z, s, i, manager = false, extra = false) {
       cyl(head, white, side * 0.194, -0.069, 0.02, 0.022, 0.08, 0.022);
       buds.push(...head.children.slice(before));
     }
-    let a = side * 0.208;
-    if (padded)
-      for (let j = 0; j < 3; j++)
-        ball(
-          body,
-          shirt,
-          a,
-          base + 0.44 - j * 0.084,
-          0.03 * j,
-          0.193,
-          0.154,
-          0.19,
-        );
+    let a = side * 0.198;
     const armStart = body.children.length;
-    limb([a, base + 0.44, 0], [a, base + 0.235, 0.08], 0.085, shirt);
-    limb(
-      [a, base + 0.235, 0.08],
-      [a * 0.77, manager ? 0.94 : 0.847, manager ? 0.16 : 0.43],
-      0.064,
-      shirt,
+    const elbowPoint = [a, base + 0.235, 0.08];
+    sleevePart([a * 0.93, base + 0.422, 0], elbowPoint, false);
+    sleevePart(
+      elbowPoint,
+      [a * 0.77, manager ? 0.956 : 0.847, manager ? 0.16 : 0.43],
+      true,
     );
     ball(
       body,
@@ -604,9 +566,6 @@ function person(x, z, s, i, manager = false, extra = false) {
       legs.push(pivot);
     }
   }
-  box(head, 0x83574a, 0, -0.099, 0.145, 0.064, 0.007, 0.01);
-  ball(head, skin, 0, -0.058, 0.161, 0.038, 0.05, 0.036);
-  if (i === 6) box(body, white, 0.105, base + 0.36, 0.16, 0.124, 0.055, 0.018);
   let bubble = document.createElement("aside");
   bubble.hidden = true;
   bubble.textContent = i % 2 ? "?" : "……";
@@ -675,7 +634,7 @@ for (let row = 0; row < 3; row++)
     person(s * 1.06, z, s, i);
     let pc = group(p, 0, 0, 0);
     pc.rotation.y = Math.PI;
-    laptop(pc, 0, -0.91, 0.91);
+    people[i].lid = laptop(pc, 0, -0.91, 0.91).parent;
     mug(p, s * 0.49, 0.57, i % 3 ? white : dark, 0.82);
     lamp(p, -s * 0.64, 0.97, s);
     for (let j = 0; j < 3; j++)
@@ -692,16 +651,16 @@ for (let row = 0; row < 3; row++)
   }
 person(-0.76, -7.46, 0, 6, true);
 const teens = [0, 2, 3].map((i, j) => {
-  const kid = person(0, 0, 0, i, true, true);
+  const kid = person(0, 0, 0, i, true, true, j !== 1);
   kid.root.scale.setScalar(0.87 + j * 0.02);
-  if (j !== 1) {
-    box(kid.body, white, 0, 1.424, 0.11, 0.19, 0.1, 0.056);
-    box(kid.body, 0x323847, 0, 1.31, 0.18, 0.046, 0.24, 0.023);
-    box(kid.body, 0xf9e8c4, 0.131, 1.29, 0.14, 0.085, 0.036, 0.019);
-  }
   return kid;
 });
-const visitors = [0, 1, 2, 3].map((i) => person(0, 0, 0, i, true, true));
+const visitors = [0, 1, 2, 3, 4, 5].map((i) => person(0, 0, 0, i, true, true));
+for (const actor of visitors) {
+  actor.satchel = group(actor.body, 0, 1.25, -0.185);
+  box(actor.satchel, 0x373c3b, 0, 0, 0, 0.36, 0.45, 0.19);
+  box(actor.satchel, 0x545953, 0, -0.075, -0.11, 0.3, 0.19, 0.05);
+}
 const roller = person(0, 0, 0, 6, false, true);
 for (const bud of roller.buds) bud.visible = false;
 box(roller.root, dark, 0, 0.45, 0, 0.56, 0.1, 0.5);
@@ -781,15 +740,10 @@ const groupMemo = mesh(
   0.265,
   1,
 );
-const hand = group(scene, 0, 0, 0);
-const finger = cyl(hand, 0xe8b999, 0, 0, 0.081, 0.023, 0.108, 0.023);
-finger.rotation.x = Math.PI / 2;
-ball(hand, 0xe8b999, 0, 0, 0, 0.093, 0.073, 0.112);
-cyl(hand, 0x43494b, 0, 0, -0.13, 0.106, 0.21, 0.106).rotation.x = Math.PI / 2;
-const up = new T.Vector3(0, 0, 1);
+const gestureHand = pointingHand(cam);
 function gesture(a, t) {
   $("myLine").hidden = !(a && t - a.stern < 1.07);
-  groupMemo.visible = hand.visible = false;
+  groupMemo.visible = gestureHand.root.visible = false;
   if (!a) return;
   const point = t - a.point,
     slap = t - a.slap;
@@ -810,22 +764,12 @@ function gesture(a, t) {
       );
   }
   if (!(point < 1.9 || slap < 1)) return;
-  hand.visible = true;
-  finger.visible = point < 1.9;
-  const reach = finger.visible
-    ? Math.min(1, point * 4, (1.9 - point) * 3)
-    : Math.min(1, slap * 5, (1 - slap) * 3);
-  hand.position
-    .set(Math.min(0.14, cam.aspect * 0.18), -0.39 + reach * 0.32, -0.42)
-    .applyMatrix4(cam.matrixWorld);
-  if (!finger.visible)
-    hand.position.lerp(groupMemo.position, clamp(reach)).y += 0.046;
-  hand.quaternion.setFromUnitVectors(
-    up,
-    (finger.visible ? cctv.position : groupMemo.position)
-      .clone()
-      .sub(hand.position)
-      .normalize(),
+  grip.visible = false;
+  const pointing = point < 1.9;
+  gestureHand.pose(
+    pointing,
+    pointing ? point : slap,
+    pointing ? cctv.position : groupMemo.position,
   );
 }
 function extras(t) {
@@ -916,6 +860,28 @@ function extras(t) {
   const v = g.visit;
   stolen.visible = false;
   visitors.forEach((actor, i) => {
+    const n = g.crowd[i],
+      trip = n.trip;
+    if (trip) {
+      actor.root.visible = true;
+      actor.root.position.set(
+        trip.x,
+        0.025 * Math.abs(Math.sin(t * 7)),
+        trip.z,
+      );
+      actor.root.rotation.y = trip.yaw;
+      actor.body.rotation.x = 0.06;
+      actor.head.rotation.x = 0.08;
+      actor.legs.forEach(
+        (leg, k) => (leg.rotation.x = 0.34 * Math.sin(t * 7 + k * Math.PI)),
+      );
+      actor.hands.forEach(
+        (arm, k) => (arm.rotation.x = 0.23 * Math.sin(t * 7 - k * Math.PI)),
+      );
+      actor.satchel.visible = true;
+      return;
+    }
+    actor.satchel.visible = false;
     actor.root.visible = !!v && g.crowd[i] === v.npc;
     if (!actor.root.visible) return;
     const act = v.phase === "act",
@@ -1016,6 +982,87 @@ for (const station of stations) {
     0.02,
   );
 }
+const clickPen = group(cam, 0.085, -0.12, -0.35);
+cyl(clickPen, 0x344550, 0, 0, 0, 0.016, 0.15, 0.016);
+const cap = cyl(clickPen, 0xbec7cb, 0, 0.08, 0, 0.011, 0.019, 0.011);
+clickPen.rotation.z = -0.22;
+const grip = group(cam, 0, 0, 0);
+const poseGrip = holdingHand(grip);
+const phone = group(grip, 0, 0, 0);
+box(phone, 0x252729, 0, 0, 0, 0.102, 0.194, 0.012);
+box(phone, 0x394b48, 0, 0, 0.007, 0.093, 0.177, 0.002);
+box(
+  phone,
+  sign("07 : 00", "#394b48", "#fffbe2", 117),
+  0,
+  0.038,
+  0.01,
+  0.09,
+  0.029,
+  0.002,
+);
+box(
+  phone,
+  sign("기상 알람", "#f4deae", "#27362c", 110),
+  0,
+  -0.033,
+  0.01,
+  0.085,
+  0.024,
+  0.002,
+);
+const exam = group(grip, 0, 0, 0);
+box(exam, 0xfffae8, 0, 0, 0, 0.146, 0.197, 0.021);
+box(exam, 0x2d5045, 0, 0, 0.012, 0.151, 0.201, 0.003);
+box(
+  exam,
+  sign("기출문제집", "#2d5045", "#ffedc6", 110),
+  0,
+  0.043,
+  0.015,
+  0.142,
+  0.037,
+  0.003,
+);
+const leaf = group(exam, -0.07, 0, 0.017);
+box(leaf, 0xfff8dd, 0.07, 0, 0, 0.14, 0.195, 0.002);
+grip.add(clickPen, heldBag, heldMug);
+clickPen.position.set(0, 0.034, 0);
+heldMug.position.set(0, -0.09, 0);
+heldBag.position.set(0, 0.025, 0);
+heldBag.scale.setScalar(0.45);
+heldBag.rotation.set(-0.18, 0, 0.09);
+function hold(p, typing) {
+  const { index, used, alt } = g.hand;
+  const age = g.time - used;
+  const swing = Math.sin(Math.PI * clamp(age / 0.53));
+  const wave = Math.sin(age * 39) * Math.exp(-age * 4);
+  const shown = index === 1 && (g.prank || g.gathering?.bag) ? -1 : index;
+  grip.visible =
+    p.seat < 0 &&
+    !typing &&
+    shown >= 0 &&
+    (g.time >= g.life.until ||
+      (g.hand.used >= g.life.start && g.lastAction === "straw"));
+  [clickPen, heldBag, heldMug, phone, exam].forEach(
+    (item, i) => (item.visible = i === shown),
+  );
+  const lift = index === 0 && alt ? -0.088 : index === 2 && alt ? 0.12 : 0.053;
+  grip.position.set(
+    Math.min(0.19, 0.126 * cam.aspect) + (index === 3 ? 0.01 : 0.032) * wave,
+    -0.135 + lift * swing,
+    -0.4 + (index === 0 && alt ? -0.18 : 0.06) * swing,
+  );
+  grip.rotation.set(
+    -0.21 + (index === 0 && alt ? -1.1 : 0.2) * swing,
+    -0.21,
+    -0.13 + (index === 2 ? 0.69 : 0.2) * wave,
+  );
+  poseGrip(index, swing);
+  cap.position.y = 0.08 - 0.012 * swing;
+  leaf.rotation.y = alt ? -2.8 * (1 - swing) : -Math.PI * clamp(age / 0.48);
+  leaf.visible = age < 0.48;
+}
 const props = actions.map(() => group(cam, 0, 0, -0.5));
 cyl(props[0], 0x858982, 0, 0, 0, 0.12, 0.24, 0.12);
 cyl(props[0], white, 0, 0.19, 0, 0.012, 0.16, 0.012);
@@ -1065,6 +1112,7 @@ const staffBag = packet.clone();
 scene.add(staffBag);
 staffBag.scale.setScalar(0.68);
 for (const actor of people.filter((a) => !a.manager)) {
+  actor.mobile = box(actor.body, 0x263941, 0.16, 1.05, 0.32, 0.09, 0.16, 0.014);
   actor.mask = box(actor.head, 0xe5eff3, 0, -0.052, 0.118, 0.22, 0.095, 0.06);
   actor.pack = packet.clone();
   actor.body.add(actor.pack);
@@ -1193,6 +1241,31 @@ $("callout").onclick = () => {
   g.action("callout");
   hud();
 };
+const slots = [...items, ["빈손"]].map(([label], i) => {
+  const b = document.createElement("button");
+  b.textContent = (i === 5 ? "Q" : i + 1) + " " + label;
+  if (i === 5) b.id = "empty";
+  b.onclick = () => {
+    g.inventory.select(i === 5 ? -1 : i);
+    hud();
+  };
+  $("slots").append(b);
+  return b;
+});
+for (const id of ["primary", "secondary"])
+  $(id).onclick = () => {
+    if (!started || g.ending !== null) return;
+    advance();
+    const food = g.food;
+    g.inventory.use(id === "secondary");
+    if (g.food > food) {
+      biteTime = g.time;
+      crumbs();
+    }
+    ready = false;
+    hud();
+    finish();
+  };
 function hud() {
   const t = g.time,
     p = g.player,
@@ -1217,7 +1290,28 @@ function hud() {
       $(key).nextElementSibling.style.setProperty("--value", value);
     }
   }
-  set($("act"), walking ? "이동 중" : p.id);
+  if (walking) {
+    const selected = g.hand.index;
+    slots.forEach((b, i) =>
+      b.setAttribute(
+        "aria-pressed",
+        String(i === (selected < 0 ? 5 : selected)),
+      ),
+    );
+    set($("primary"), items[selected]?.[1] || "헛기침");
+    set($("secondary"), items[selected]?.[2] || "타이핑 위장");
+  }
+  const focus = g.sandbox.target();
+  set(
+    $("act"),
+    walking
+      ? focus?.beat && !focus.closed
+        ? focus.id + " · " + focus.beat + (focus.desk ? "/2" : "/3")
+        : g.closed >= 3
+          ? "퇴실 " + g.departed + "/6"
+          : "공부 중단 " + g.closed + "/3"
+      : p.id,
+  );
   $("recording").hidden = g.risk < 65;
   set(
     $("db"),
@@ -1290,7 +1384,7 @@ function hud() {
   }
   const victim = g.nearStudent(),
     prank = g.prank;
-  $("prank").hidden = !started || g.ending !== null || (!victim && !prank);
+  $("prank").hidden = !started || g.ending !== null || !prank;
   if (prank) {
     const wait = Math.ceil(prank.start + 4 - t);
     set(
@@ -1301,10 +1395,6 @@ function hud() {
           ? "봉지 회수 F"
           : "새 봉지 F",
     );
-  } else if (victim) set($("prank"), victim.id + " 봉지 씌우기 F");
-  if (g.events.aim() && !crowd.bag && !prank && g.ending === null) {
-    $("prank").hidden = false;
-    set($("prank"), "무리에 봉지 F");
   }
   menuHud(g);
   $("chat").hidden = g.reading || g.chatEnd <= t;
@@ -1523,9 +1613,10 @@ function frame() {
   const p = g.player,
     typing = g.time < g.typing,
     elapsed = g.time - biteTime;
-  displays.forEach(
-    (d, i) => (d.material = typing && i === p.seat ? homework : screen),
-  );
+  displays.forEach((d, i) => {
+    d.material = typing && i === p.seat ? homework : screen;
+    d.parent.rotation.x = -0.15;
+  });
   if (typing && g.typos && drawnTypos !== g.typos) {
     drawnTypos = g.typos;
     const c = homework.map.image.getContext("2d");
@@ -1579,10 +1670,8 @@ function frame() {
   let shake = kick * Math.sin(age * (kick > 0 ? 27 : 57)) * Math.exp(-age * 6);
   cam.position.set(p.x, p.seat < 0 ? 1.69 : mobile ? 1.61 : 1.49, p.z);
   animateProps();
-  cam.position.y -= Math.max(
-    g.life.height * 0.33,
-    g.time < g.life.lowUntil ? 0.86 : 0,
-  );
+  hold(p, typing);
+  if (p.seat < 0) cam.position.y -= 0.64 * (p.lower || 0);
   if (g.time < g.life.tremor) cam.position.y += 0.006 * Math.sin(g.time * 40);
   cam.rotation.set(
     limitPitch(p, p.pitch + 0.052 * shake),
@@ -1590,17 +1679,6 @@ function frame() {
     0.018 * shake,
     "YXZ",
   );
-  heldMug.visible = p.seat < 0 && g.lastAction === "ice" && age < 0.86;
-  heldBag.visible = p.seat < 0 && elapsed < 0.86 && !typing && !g.prank;
-  const reach = Math.min(0.18, cam.aspect * 0.18);
-  heldMug.position.set(
-    reach + shake * 0.16,
-    -0.34 - Math.max(0, age - 0.55),
-    -0.41,
-  );
-  heldMug.rotation.z = -0.15 + shake * 0.65;
-  heldBag.position.set(-reach, -0.135 - Math.max(0, elapsed - 0.55), -0.4);
-  heldBag.rotation.set(-0.28, 0, 0.24 + shake * 0.25);
   cam.updateMatrixWorld();
   extras(g.time);
   const tracking = g.risk >= 65;
@@ -1651,8 +1729,26 @@ function frame() {
       continue;
     }
     const npc = g.crowd[index];
-    a.root.visible = g.visit?.npc !== npc && !(g.time < npc.away);
+    a.root.visible =
+      !npc.trip && !npc.gone && g.visit?.npc !== npc && !(g.time < npc.away);
+    a.root.position.set(npc.x, 0, npc.z);
+    const packing = T.MathUtils.smoothstep(
+      g.time - (npc.closeAt ?? Infinity),
+      0.45,
+      1.55,
+    );
+    a.lid.parent.visible = !npc.trip && !npc.gone && !npc.desk;
+    a.lid.parent.scale.setScalar(0.91 * (1 - packing));
+    a.body.rotation.x = 0.2 * Math.sin(Math.PI * packing);
+    if (npc.desk && !npc.gone && !npc.trip) {
+      displays[npc.desk].parent.rotation.x =
+        -0.15 +
+        1.66 *
+          T.MathUtils.smoothstep(g.time - (npc.closeAt ?? Infinity), 0, 0.52);
+    }
     const performing = g.time < npc.perform;
+    const checking = g.time >= npc.checkPhone && g.time < npc.checkPhone + 1.45;
+    a.mobile.visible = checking;
     a.mask.visible = g.time < npc.maskUntil && g.time > npc.maskUntil - 5;
     a.pack.visible = performing && npc.role === "먹방 공범";
     a.marker.visible = performing && npc.role === "형광펜";
@@ -1664,6 +1760,10 @@ function frame() {
       a.bubble.hidden = true;
       continue;
     }
+    a.lid.rotation.x =
+      -0.15 +
+      1.66 *
+        T.MathUtils.smoothstep(g.time - (npc.closeAt ?? Infinity), 0, 0.52);
     const covered = g.prank?.victim === npc;
     a.hood.visible = covered;
     a.phones.visible = !covered && npc.phones;
@@ -1677,25 +1777,34 @@ function frame() {
     set(a.bubble, phrase);
     const margin = phrase.length * 8 + 20;
     const motion = glance(npc, g.time);
-    const angle = (a.s * Math.PI) / 2;
+    const angle = npc.desk ? Math.PI : (a.s * Math.PI) / 2;
     a.root.rotation.y = angle + (a.custom ? motion.yaw * 0.65 : 0);
     a.torso.rotation.y = motion.torso;
     a.head.rotation.y = motion.yaw - motion.torso;
     const phase = index * 1.71 + npc.focus * 4;
     a.head.rotation.x =
       0.11 - motion.lift * 0.22 + 0.012 * Math.sin(g.time * 2 + phase);
+    if (checking) a.head.rotation.x += 0.28;
     a.head.rotation.z = motion.lift * 0.052 * a.s;
     for (const bud of a.buds) bud.visible = npc.earbuds && !npc.phones;
     a.hands.forEach(({ elbow, hand }, i) => {
       const beat = g.time * (15 + npc.focus * 9) + phase + i * 2.8;
       const tap =
+        npc.closed ||
         covered ||
         (npc.id === g.gathering?.seat && g.time < g.gathering.silentUntil)
           ? 0
           : motion.typing *
             (0.5 + 0.5 * Math.sin(beat)) *
             (0.6 + 0.4 * Math.sin(g.time * 4 + phase));
-      elbow.rotation.x = -0.025 * tap;
+      const headphones = npc.putOn
+        ? Math.max(0, 1 - Math.abs(g.time - npc.putOn) * 2.5)
+        : 0;
+      elbow.rotation.x =
+        -0.025 * tap -
+        headphones * 1.3 -
+        0.54 * Math.sin(Math.PI * packing) -
+        (checking && i === 1 ? 0.58 : 0);
       elbow.rotation.y = -motion.torso * 0.8;
       hand.rotation.x = 0.13 * tap;
     });

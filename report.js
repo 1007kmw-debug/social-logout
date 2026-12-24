@@ -41,7 +41,7 @@ export function report(g) {
     ["최대 소음", g.peak + " dB"],
     ["과자 완식률", g.food + "%"],
     ["꿀타이밍 성공", g.lucky + "회"],
-    ["받은 채팅", g.chats + "회"],
+    ["공부 중단 / 실제 퇴실", g.closed + "명 / " + g.departed + "명"],
     ["플레이 시간", Math.floor(t / 60) + "분 " + (t % 60) + "초"],
   ].forEach(([k, v], i) => {
     let y = 488 + i * 49;

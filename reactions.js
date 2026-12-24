@@ -66,7 +66,7 @@ export function react(g, nearby, combo, random, lines) {
     // Remember where the sound originated. Tracking the live player can flip at ±π.
     const offset =
       Math.atan2(g.player.x - a.x, g.player.z - a.z) -
-      (Math.sign(a.x) * Math.PI) / 2;
+      (a.desk ? Math.PI : (Math.sign(a.x) * Math.PI) / 2);
     const delta = Math.atan2(Math.sin(offset), Math.cos(offset));
     const angle =
       Math.sign(delta) *
