@@ -1,3 +1,4 @@
+import { incidentReason } from "./incidents.js";
 import { endings } from "./game.js";
 const el = (id) => document.getElementById(id);
 const paper = el("paper"),
@@ -22,7 +23,8 @@ export function report(g) {
   text("스터디카페 퇴실/경위 통지서", 480, 201, 55, "#222822", "center");
   line(245, 4);
   text(endings[g.ending], 64, 323, 43, "#923b2c");
-  text(g.reason, 64, 383, 30);
+  text(g.reason, 64, 368, 28);
+  text(incidentReason(g), 64, 411, 26, "#78533b");
   let t = Math.floor(g.time);
   [
     ["최대 소음", g.peak + " dB"],
@@ -31,7 +33,7 @@ export function report(g) {
     ["오픈채팅 박제", g.chats + "회"],
     ["플레이 시간", Math.floor(t / 60) + "분 " + (t % 60) + "초"],
   ].forEach(([k, v], i) => {
-    let y = 410 + i * 59;
+    let y = 434 + i * 54;
     line(y);
     text(k, 72, y + 42, 31);
     text(v, 885, y + 42, 33, "#252925", "right");
@@ -51,10 +53,10 @@ export function report(g) {
   const awards = [...g.achievements];
   if (!awards.length) awards.push("획득한 업적 없음");
   awards.forEach((a, i) =>
-    text(a, 64 + (i % 2) * 291, 907 + 39 * Math.floor(i / 2), 27),
+    text(a, 64 + (i % 2) * 291, 906 + 35 * Math.floor(i / 2), 25),
   );
 
-  text("칭호   " + g.title, 64, 1005, 32);
+  text("칭호   " + g.title, 64, 1022, 32);
 
   let s = stamp.getContext("2d");
   s.resetTransform();

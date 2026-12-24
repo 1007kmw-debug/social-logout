@@ -56,6 +56,7 @@ export function controls(canvas, state, active) {
     const scale = touch ? 0.007 : 0.0035;
     rotate(target, current, x, y, scale * Number(slider.value));
   }
+  const taps = new Map();
   const keys = ["snack", "cough", "ice", "defend"];
   window.onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !active()) return;
@@ -91,10 +92,22 @@ export function controls(canvas, state, active) {
     }
     if (k.startsWith("Arrow") || i >= 0) {
       e.preventDefault();
+      if (!e.repeat && g.events.nearby() && ["KeyS", "KeyW"].includes(k))
+        taps.set(k, performance.now());
       held.add(k);
     }
   };
-  window.onkeyup = (e) => held.delete(e.code);
+  window.onkeyup = (e) => {
+    const k = e.code;
+    held.delete(k);
+    if (
+      playing() &&
+      performance.now() - taps.get(k) < 185 &&
+      state().events.nearby()
+    )
+      document.getElementById(k === "KeyS" ? "cough" : "ice").click();
+    taps.delete(k);
+  };
   canvas.style.touchAction = stick.style.touchAction = "none";
   // A short primary click locks the mouse. A drag never requests lock.
   canvas.onpointerdown = (e) => {
@@ -165,6 +178,7 @@ export function controls(canvas, state, active) {
     stick.onlostpointercapture =
       stopStick;
   function reset() {
+    taps.clear();
     held.clear();
     look = null;
     stopStick();
@@ -178,7 +192,11 @@ export function controls(canvas, state, active) {
     if (current !== p || seat !== p.seat) reset();
     smoothLook(p, target, dt);
     if (p.seat >= 0) return;
-    const key = (a, b) => Number(held.has(a) || held.has(b));
+    const key = (a, b) =>
+      Number(
+        (held.has(a) && !(performance.now() - taps.get(a) < 185)) ||
+          held.has(b),
+      );
     const x = dx + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
       z = dz + key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
     move(p, ...travel(p.yaw, x, z, dt), g.manager);

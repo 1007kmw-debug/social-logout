@@ -260,3 +260,100 @@ test("첫 알림은 1.5~4초, 밀린 알림은 1.2~2.5초 간격으로 전달", 
       );
   }
 });
+
+import { incidentReason } from "./incidents.js";
+function advanceSeconds(g, seconds) {
+  for (let i = 0; i < Math.round(seconds * 20); i++) g.tick(0.05);
+}
+function gathering() {
+  const g = game(
+    () => {},
+    () => 0.25,
+  );
+  advanceSeconds(g, 14);
+  assert.equal(g.gathering.phase, "talk");
+  return g;
+}
+test("집결 무리의 뒤에서만 시선 압박이 오르고 해산하면 업적을 남긴다", () => {
+  const g = gathering(),
+    a = g.gathering;
+  g.toggleSeat();
+  Object.assign(g.player, {
+    x: -a.x,
+    z: a.z,
+    yaw: (Math.sign(a.x) * Math.PI) / 2,
+  });
+  advanceSeconds(g, 1);
+  assert.equal(a.pressure, 0);
+  g.player.yaw *= -1;
+  advanceSeconds(g, 7);
+  assert.equal(a.phase, "leave");
+  assert.ok(g.achievements.has("스카 자경단"));
+  assert.match(incidentReason(g), /1인석/);
+  advanceSeconds(g, 7);
+  assert.equal(g.gathering, null);
+});
+test("익명 저격, 얼음, 헛기침과 봉지로 사장님 시선을 분산한다", () => {
+  const g = gathering(),
+    a = g.gathering;
+  g.action("callout");
+  g.action("callout");
+  assert.equal(a.pressure, 38);
+  g.toggleSeat();
+  Object.assign(g.player, {
+    x: -a.x,
+    z: a.z,
+    yaw: (-Math.sign(a.x) * Math.PI) / 2,
+  });
+  g.action("ice");
+  g.action("cough");
+  assert.equal(g.risk, 6);
+  g.action("prank");
+  assert.equal(g.manager.diversion.z, a.z);
+  assert.equal(a.phase, "leave");
+  advanceSeconds(g, 9);
+  assert.ok(g.chat.some((m) => m.sender === "익명"));
+  assert.ok(g.manager.diversion.checked);
+});
+test("옆자리 방문, 한 개만 먹고 복귀와 귀마개 투하", () => {
+  const g = game(
+    () => {},
+    () => 0.25,
+  );
+  g.risk = 46;
+  g.player.yaw = 1.4;
+  advanceSeconds(g, 32);
+  assert.ok(g.earplugs);
+  assert.equal(g.visit, null);
+  assert.ok(g.achievements.has("배신자 목격"));
+  assert.ok(g.chat.some((m) => m.text.includes("저분도")));
+  const unseen = game(
+    () => {},
+    () => 0.25,
+  );
+  unseen.risk = 20;
+  advanceSeconds(unseen, 15);
+  assert.ok(!unseen.achievements.has("배신자 목격"));
+});
+test("연타로 코드가 무너지고 의자 순찰은 코앞에서 정차", () => {
+  const g = game(
+    () => {},
+    () => 0.25,
+  );
+  g.action("defend");
+  assert.equal(g.typos, 0);
+  for (let i = 0; i < 3; i++) g.action("defend");
+  assert.ok(g.achievements.has("타이핑 붕괴"));
+  g.risk = 65;
+  g.action("cough");
+  for (let i = 0; i < 300 && !g.manager.parked; i++) g.tick(0.05);
+  assert.ok(g.manager.rolling && g.manager.parked);
+  const x = g.manager.x,
+    z = g.manager.z;
+  advanceSeconds(g, 1);
+  assert.equal(g.manager.x, x);
+  assert.equal(g.manager.z, z);
+  assert.equal(g.ending, null);
+  g.action("cough");
+  assert.ok(g.achievements.has("사장님 코앞 기침"));
+});

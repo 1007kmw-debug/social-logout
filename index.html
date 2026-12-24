@@ -68,6 +68,7 @@
       <strong id="roomName">온 스터디카페 전체방</strong
       ><button id="leaveRoom" aria-label="닫기">닫기 C</button>
     </div>
+    <button id="callout" hidden>익명 저격 보내기</button>
     <div id="history" role="log"></div>
   </dialog>
   <div id="sticky" hidden>
@@ -80,10 +81,15 @@
     <div></div>
   </div>
   <main>
+    <div id="incident" hidden>
+      <div></div>
+      <progress max="100" value="0"></progress><small></small>
+    </div>
     <div id="notice" role="status"></div>
     <div id="warning"></div>
     <div id="ambient">
-      <span id="act"></span><strong id="db"></strong><span id="event"></span
+      <span id="recording" hidden>● REC</span><span id="act"></span
+      ><strong id="db"></strong><span id="event"></span
       ><span id="seconds"></span>
       <div id="track"></div>
     </div>

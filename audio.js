@@ -81,6 +81,21 @@ export function play(key, delay = 0, duration = 2) {
   switch (key) {
     case "unlock":
       return;
+    case "pen":
+      for (const t of [0, 0.085]) {
+        burst(t, 0.042, 3950, 0.27);
+        burst(t, 0.035, 830, 0.08, true);
+      }
+      return;
+    case "straw":
+      for (let i = 0; i < 12; i++)
+        burst(
+          i * 0.042,
+          0.13,
+          720 + Math.random() * 1400,
+          0.11 + Math.random() * 0.13,
+        );
+      return;
     case "keys":
       for (let t = 0; t < duration; t += 0.065 + Math.random() * 0.12) {
         burst(t, 0.09, 1800, 0.28);

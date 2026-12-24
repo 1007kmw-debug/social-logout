@@ -1,3 +1,4 @@
+import { incidents, nonsense } from "./incidents.js";
 import { react, outbox } from "./reactions.js";
 export const noises = [
   ["유리문 개폐", "door", 71],
@@ -94,6 +95,7 @@ export function game(sound = () => {}, random = Math.random) {
   };
   const p = g.player,
     m = g.manager;
+  g.events = incidents(g, random, sound, note, post);
   function note(msg) {
     g.notice = msg;
     g.noticeEnd = g.time + 1.35;
@@ -117,6 +119,7 @@ export function game(sound = () => {}, random = Math.random) {
     let nearest = null,
       d = 1.45;
     for (const a of g.crowd) {
+      if (g.visit?.npc === a) continue;
       const r = distance(a, p);
       if (r < d) {
         nearest = a;
@@ -203,7 +206,19 @@ export function game(sound = () => {}, random = Math.random) {
   }
   function action(key) {
     if (g.ending !== null) return;
-    if (key === "prank") return prank();
+    if (key === "callout") {
+      g.events.respond(key);
+      return;
+    }
+    if (key === "prank") {
+      if (g.events.respond(key)) {
+        repath = 0;
+        return;
+      }
+      if (g.events.aim() && g.gathering.bag)
+        return note("이미 봉지를 쓰고 있습니다");
+      return prank();
+    }
     if (key === "snack" && g.prank) {
       if (g.time - g.prank.start < 4)
         return note("봉지가 " + g.prank.victim.id + "에 있어요");
@@ -231,6 +246,7 @@ export function game(sound = () => {}, random = Math.random) {
     const t = g.time,
       forced = key === "forced";
     if (forced) key = "cough";
+    const intervention = !forced && g.events.respond(key);
     g.counts[key]++;
     g.combo = key === last && t - lastTime < 1 ? g.combo + 1 : 1;
     last = key;
@@ -238,13 +254,14 @@ export function game(sound = () => {}, random = Math.random) {
     const combo = Math.min(6, g.combo - 1);
     if (key === "defend") {
       g.typing = t + 2.5;
-      g.typos = combo;
+      g.typos = Math.min(3, combo + Math.floor(g.risk / 30));
+      if (p.seat >= 0 && g.typos === 3) g.achievements.add("타이핑 붕괴");
       sound("keys", 0, 0.36);
       note(
         p.seat < 0
           ? "공중 타이핑… 다들 봤다"
-          : combo
-            ? "아망함ㅋㅋㅋ · 오타 ×" + combo
+          : g.typos
+            ? nonsense[g.typos - 1]
             : "search.py · 과제 중입니다",
       );
       if (p.seat === 0 && g.prank && !g.prank.framed) {
@@ -288,10 +305,12 @@ export function game(sound = () => {}, random = Math.random) {
     const close = p.seat < 0 && Math.min(nearby[0].d, distance(m, p)) < 1.35;
     const quiet = p.z < -7 || Math.abs(p.x) > 3.1 || p.z > 3.45;
     const factor = close ? 2 : quiet ? 0.5 : 1;
-    const amount = Math.max(
-      1,
-      Math.round((cost + combo * 0.65) * factor * (g.noise ? 0.3 : 1)),
-    );
+    const amount = intervention
+      ? 3
+      : Math.max(
+          1,
+          Math.round((cost + combo * 0.65) * factor * (g.noise ? 0.3 : 1)),
+        );
     if (g.noise) g.lucky++;
     react(g, nearby, combo, random, complaints);
     if (nearby[0].a.heat >= 6 || g.risk >= 33) {
@@ -365,18 +384,41 @@ export function game(sound = () => {}, random = Math.random) {
       g.dry += dt * 0.45;
       if (g.dry >= 100) action("forced");
     }
-    if (!m.chasing || g.ending !== null) return;
-    if (distance(p, m) < 0.78)
-      return finish(3, "사장님이 직접 자리까지 찾아왔습니다.");
+    if (g.ending !== null) return;
+    g.events.tick(dt);
+    if (m.diversion && t >= m.diversion.until) {
+      m.diversion = null;
+      repath = 0;
+    }
+    const target = m.diversion || p;
+    if (!m.chasing && !m.diversion) return;
+    if (m.diversion && distance(target, m) < 0.72) {
+      if (!m.diversion.checked) {
+        m.diversion.checked = true;
+        note("사장님 · 1인석은 한 분만요.");
+        post("총무", "해당 좌석 확인했습니다.", 3);
+      }
+      return;
+    }
+    if (!m.diversion && m.rolling && !m.parked && distance(p, m) < 1.18) {
+      m.parked = true;
+      m.waitUntil = t + 2.4;
+      note("사장님 · 잠깐 얘기 좀 하시죠.");
+      sound("chair");
+    }
+    if (!m.diversion && t < m.waitUntil) return;
+    if (!m.diversion)
+      if (distance(p, m) < 0.78)
+        return finish(3, "사장님이 직접 자리까지 찾아왔습니다.");
     if (t >= repath) {
-      path = route(m, p);
+      path = route(m, target);
       repath = t + 0.45;
     }
     if (t >= step) {
-      sound("step");
-      step = t + 0.47;
+      sound(m.rolling ? "chair" : "step");
+      step = t + (m.rolling ? 1.55 : 0.47);
     }
-    let remaining = dt * 1.05;
+    let remaining = dt * (m.rolling ? 1.32 : 1.05);
     while (path.length && remaining > 0) {
       const n = path[0],
         d = distance(n, m);

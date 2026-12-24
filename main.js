@@ -1,3 +1,4 @@
+import { nonsense, whispers } from "./incidents.js";
 import { glance } from "./reactions.js";
 import { seats, distance } from "./world.js";
 import { controls, limitPitch } from "./controls.js";
@@ -191,17 +192,9 @@ for (let s of [-1, 1]) {
 let cctv = group(scene, 0.05, 3.1, -4.1);
 cyl(cctv, white, 0, -0.05, 0, 0.32, 0.1, 0.32);
 ball(cctv, dark, 0, -0.11, 0, 0.28, 0.26, 0.28);
-ball(cctv, 0x080909, 0, -0.17, 0.105, 0.11, 0.1, 0.08);
-let led = ball(
-  cctv,
-  bright(0xff2418),
-  0.092,
-  -0.125,
-  0.108,
-  0.054,
-  0.054,
-  0.054,
-);
+const lens = group(cctv, 0, -0.11, 0);
+ball(lens, 0x080909, 0, 0, 0.125, 0.11, 0.1, 0.08);
+let led = ball(lens, bright(0xff2418), 0.092, 0, 0.118, 0.054, 0.054, 0.054);
 const screen = paint(
   1024,
   620,
@@ -455,7 +448,7 @@ const hoodMaterials = [
   wrapper,
 ];
 const people = [];
-function person(x, z, s, i, manager = false) {
+function person(x, z, s, i, manager = false, extra = false) {
   let root = group(scene, x, 0, z),
     body = group(root, 0, 0, 0),
     base = manager ? 0.93 : 0.54;
@@ -493,7 +486,7 @@ function person(x, z, s, i, manager = false) {
       ball(body, shirt, 0, base + 0.07 + j * 0.108, 0, 0.495, 0.185, 0.37);
     cyl(body, shirt, 0, base + 0.56, 0, 0.32, 0.115, 0.3);
     box(body, dark, 0, base + 0.3, 0.18, 0.013, 0.49, 0.012);
-  } else if (!manager) {
+  } else if (i !== 6) {
     ball(body, shirt, 0, base + 0.477, -0.133, 0.46, 0.288, 0.24);
     const collar = mesh(
       body,
@@ -556,6 +549,7 @@ function person(x, z, s, i, manager = false) {
           0.154,
           0.19,
         );
+    const armStart = body.children.length;
     limb([a, base + 0.44, 0], [a, base + 0.235, 0.08], 0.085, shirt);
     limb(
       [a, base + 0.235, 0.08],
@@ -573,6 +567,12 @@ function person(x, z, s, i, manager = false) {
       0.08,
       0.16,
     );
+    if (manager && extra) {
+      const parts = body.children.slice(armStart);
+      const joint = group(body, a, base + 0.44, 0);
+      for (const part of parts) joint.attach(part);
+      hands.push(joint);
+    }
     if (!manager) {
       const [sleeve, hand] = body.children.slice(-2);
       const elbow = group(body, a, base + 0.235, 0.08);
@@ -604,7 +604,7 @@ function person(x, z, s, i, manager = false) {
   }
   box(head, 0x83574a, 0, -0.099, 0.145, 0.064, 0.007, 0.01);
   ball(head, skin, 0, -0.058, 0.161, 0.038, 0.05, 0.036);
-  if (manager) box(body, white, 0.105, 1.29, 0.16, 0.124, 0.055, 0.018);
+  if (i === 6) box(body, white, 0.105, base + 0.36, 0.16, 0.124, 0.055, 0.018);
   let bubble = document.createElement("aside");
   bubble.hidden = true;
   bubble.textContent = i % 2 ? "?" : "……";
@@ -634,7 +634,7 @@ function person(x, z, s, i, manager = false) {
     for (const part of [...body.children]) {
       if (part !== torso && !lower.includes(part)) torso.attach(part);
     }
-  people.push({
+  const actor = {
     root,
     body,
     head,
@@ -647,8 +647,10 @@ function person(x, z, s, i, manager = false) {
     torso,
     hands,
     buds,
-  });
-  shadow(scene, x, 0, z, 1.3, 1.1);
+  };
+  if (!extra) people.push(actor);
+  shadow(root, 0, 0, 0, 1.3, 1.1);
+  return actor;
 }
 for (let row = 0; row < 3; row++)
   for (let s of [-1, 1]) {
@@ -687,6 +689,175 @@ for (let row = 0; row < 3; row++)
       );
   }
 person(-0.76, -7.46, 0, 6, true);
+const teens = [0, 2, 3].map((i, j) => {
+  const kid = person(0, 0, 0, i, true, true);
+  kid.root.scale.setScalar(0.87 + j * 0.02);
+  if (j !== 1) {
+    box(kid.body, white, 0, 1.424, 0.11, 0.19, 0.1, 0.056);
+    box(kid.body, 0x323847, 0, 1.31, 0.18, 0.046, 0.24, 0.023);
+    box(kid.body, 0xf9e8c4, 0.131, 1.29, 0.14, 0.085, 0.036, 0.019);
+  }
+  return kid;
+});
+const visitors = [0, 1, 2, 3].map((i) => person(0, 0, 0, i, true, true));
+const roller = person(0, 0, 0, 6, false, true);
+for (const bud of roller.buds) bud.visible = false;
+box(roller.root, dark, 0, 0.45, 0, 0.56, 0.1, 0.5);
+box(roller.root, dark, 0, 0.82, -0.24, 0.54, 0.73, 0.08);
+cyl(roller.root, 0x717575, 0, 0.26, 0, 0.08, 0.34, 0.08);
+for (let i = 0; i < 5; i++) {
+  const foot = group(roller.root, 0, 0.12, 0);
+  foot.rotation.y = i * Math.PI * 0.4;
+  box(foot, dark, 0, 0, 0.155, 0.047, 0.046, 0.31);
+  ball(foot, dark, 0, -0.064, 0.31, 0.08, 0.11, 0.11);
+}
+const toss = packet.clone();
+scene.add(toss);
+const throwOrigin = new T.Vector3();
+let launch = null;
+const stolen = ball(scene, 0xfcc04b, 0, 0, 0, 0.115, 0.025, 0.083);
+const gift = group(scene, 0, 0, 0);
+const memo = paint(
+  512,
+  420,
+  (c) => {
+    c.fillStyle = "#fff09d";
+    c.fillRect(0, 0, 512, 420);
+    c.fillStyle = "#48361a";
+    c.font = "bold 79px sans-serif";
+    c.fillText("조금만", 42, 145);
+    c.fillText("조용히^^", 44, 260);
+  },
+  true,
+);
+mesh(gift, new T.PlaneGeometry(), memo, 0, 0, 0, 0.245, 0.205, 1).rotation.x =
+  -Math.PI / 2;
+for (const x of [-0.034, 0.034])
+  cyl(gift, 0xff8432, x, 0.016, 0.068, 0.031, 0.053, 0.031).rotation.set(
+    1.57,
+    0,
+    x * 8,
+  );
+const clamp = (x) => Math.max(0, Math.min(1, x));
+function speak(actor, line) {
+  const v = actor.root.position.clone();
+  v.y = 1.73;
+  v.project(cam);
+  actor.bubble.hidden =
+    !line || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.abs(v.z) > 1;
+  if (actor.bubble.hidden) return;
+  set(actor.bubble, line);
+  actor.bubble.style.left =
+    Math.max(92, Math.min(innerWidth - 92, (1 + v.x) * innerWidth * 0.5)) +
+    "px";
+  actor.bubble.style.top = (1 - v.y) * innerHeight * 0.5 + "px";
+}
+function extras(t) {
+  const a = g.gathering;
+  toss.visible = false;
+  if (a?.bag && t - a.thrownAt < 0.4) {
+    if (launch !== a) {
+      launch = a;
+      throwOrigin.set(-0.16, -0.19, -0.35).applyMatrix4(cam.matrixWorld);
+    }
+    const f = clamp((t - a.thrownAt) / 0.4);
+    toss.visible = true;
+    toss.position
+      .copy(throwOrigin)
+      .lerp(new T.Vector3(a.x, 1.48, a.z - (a.size - 1) * 0.235), f);
+    toss.position.y += Math.sin(f * Math.PI) * 0.46;
+    toss.rotation.set(0.24 + f * 3, cam.rotation.y, f * 0.45);
+  }
+  teens.forEach((kid, j) => {
+    const visible = a && j < a.size;
+    kid.root.visible = !!visible;
+    kid.bubble.hidden = true;
+    if (!visible) return;
+    const leaving = a.phase === "leave",
+      offset = j - (a.size - 1) / 2;
+    const age = leaving ? t - a.exit - 1 - j * 0.3 : t - a.start - j * 0.3;
+    const progress = leaving
+      ? 1 - clamp(age / a.travel)
+      : clamp(age / a.travel);
+    if (progress === 0) {
+      kid.root.visible = false;
+      return;
+    }
+    const walk = progress < 1,
+      side = Math.sign(a.x);
+    kid.root.position.set(
+      a.x - side * offset * 0.24 * progress,
+      walk ? 0.022 * Math.abs(Math.sin(8 * age)) : 0,
+      -7.68 + (a.z + offset * 0.47 + 7.68) * progress,
+    );
+    kid.root.rotation.y = walk
+      ? leaving
+        ? Math.PI
+        : 0
+      : side * 1.57 + side * offset * 0.51;
+    kid.legs.forEach(
+      (leg, k) =>
+        (leg.rotation.x = walk ? 0.25 * Math.sin(age * 8 + k * Math.PI) : 0),
+    );
+    kid.body.rotation.x = walk ? 0 : 0.115;
+    kid.body.rotation.z = walk
+      ? 0
+      : side * offset * 0.09 + 0.014 * Math.sin(t * 3 + j);
+    kid.head.rotation.x = walk ? 0 : 0.19 + 0.05 * Math.sin(t * 4 + j);
+    kid.hood.visible = !!a.bag && !toss.visible && j === 0;
+    kid.hood.position.y = 1.68;
+    const index = Math.floor((t - a.talk) / 1.36);
+    if (a.phase === "talk" && j === index % a.size)
+      speak(kid, whispers[index % 3]);
+    if (leaving && j === 0 && age < 0.8) speak(kid, "아 여기 분위기 왜 이럼…");
+  });
+  const v = g.visit;
+  stolen.visible = false;
+  visitors.forEach((actor, i) => {
+    actor.root.visible = !!v && g.crowd[i] === v.npc;
+    if (!actor.root.visible) return;
+    const act = v.phase === "act",
+      age = t - v.arrival;
+    actor.root.position.set(
+      v.x,
+      act ? 0 : 0.022 * Math.abs(Math.sin(6 * t)),
+      v.z,
+    );
+    actor.root.rotation.y +=
+      Math.atan2(
+        Math.sin(v.yaw - actor.root.rotation.y),
+        Math.cos(v.yaw - actor.root.rotation.y),
+      ) * 0.38;
+    actor.legs.forEach(
+      (leg, k) =>
+        (leg.rotation.x = act ? 0 : 0.24 * Math.sin(6 * t + k * Math.PI)),
+    );
+    const reach = act ? Math.min(clamp(age * 2), clamp((2.3 - age) * 2)) : 0;
+    actor.body.rotation.x = 0.26 * reach;
+    actor.head.rotation.x = 0.2 * reach;
+    const bite = act && v.kind === "chip" ? clamp((age - 0.55) * 1.6) : 0;
+    actor.hands.forEach(
+      (arm, k) => (arm.rotation.x = (k === 0 ? -1.05 - 1.3 * bite : 0) * reach),
+    );
+    if (act && v.kind === "chip" && age > 0.55 && age < 1.45) {
+      stolen.visible = true;
+      stolen.position.set(
+        v.seat.x + v.side * (0.48 + bite * 0.17),
+        0.9 + 0.72 * bite,
+        1.18 + 0.45 * bite,
+      );
+      stolen.rotation.z = bite * 1.35;
+    }
+  });
+  gift.visible = !!g.earplugs;
+  if (gift.visible)
+    gift.position.set(
+      g.earplugs.x + 0.435,
+      0.808 + Math.max(0, 0.8 - (t - (g.earplugTime ?? 0)) * 4) ** 2 * 0.5,
+      1.25,
+    );
+}
+
 for (let manager of [true, false]) {
   let path = "/models/npc_" + (manager ? "manager" : "student") + ".glb";
   new GLTFLoader().load(
@@ -804,6 +975,10 @@ room.onclose = () => {
   input.reset();
 };
 $("leaveRoom").onclick = () => room.close();
+$("callout").onclick = () => {
+  g.action("callout");
+  hud();
+};
 function hud() {
   const t = g.time,
     p = g.player,
@@ -829,6 +1004,7 @@ function hud() {
     }
   }
   set($("act"), walking ? "이동 중" : p.id);
+  $("recording").hidden = g.risk < 65;
   set(
     $("db"),
     Math.round(
@@ -846,12 +1022,51 @@ function hud() {
   set($("notice"), g.noticeEnd > t ? g.notice : "");
   set(
     $("warning"),
-    g.manager.chasing
-      ? "사장님 접근 중 · " + distance(p, g.manager).toFixed(1) + "m"
-      : g.dry > 80
-        ? "기침 임박"
-        : "",
+    g.manager.diversion
+      ? "사장님 · 집결 좌석 확인 중"
+      : g.time < g.manager.waitUntil
+        ? "사장님 · 잠깐 얘기 좀 하시죠."
+        : g.manager.chasing
+          ? (g.manager.rolling ? "의자 순찰 · " : "사장님 접근 중 · ") +
+            distance(p, g.manager).toFixed(1) +
+            "m"
+          : g.dry > 80
+            ? "기침 임박"
+            : "",
   );
+  const crowd = g.gathering;
+  const talking = crowd?.phase === "talk";
+  $("incident").hidden = !crowd;
+  $("callout").hidden = !talking;
+  if (crowd) {
+    const delay = Math.ceil(crowd.nextPost - t);
+    $("callout").disabled = delay > 0;
+    set(
+      $("callout"),
+      delay > 0 ? "전송 완료 · " + delay + "초" : "익명 저격 보내기",
+    );
+    set(
+      $("incident").firstElementChild,
+      crowd.seat +
+        " · " +
+        (talking
+          ? "1인석 집결　압박 " + Math.floor(crowd.pressure) + "%"
+          : crowd.phase === "leave"
+            ? "아 여기 분위기 왜 이럼…"
+            : "중딩 무리 이동 중"),
+    );
+    $("incident").querySelector("progress").value = crowd.pressure;
+    set(
+      $("incident").lastElementChild,
+      talking
+        ? crowd.staring
+          ? "시선으로 압박 중 · 말없이 유지"
+          : g.events.nearby()
+            ? "뒤에서 응시 · S 기침 · W 얼음 · F 봉지"
+            : "2.5m 안에서 응시 또는 C 익명 저격"
+        : "",
+    );
+  }
   const victim = g.nearStudent(),
     prank = g.prank;
   $("prank").hidden = !started || g.ending !== null || (!victim && !prank);
@@ -866,6 +1081,10 @@ function hud() {
           : "새 봉지 F",
     );
   } else if (victim) set($("prank"), victim.id + " 봉지 씌우기 F");
+  if (g.events.aim() && !crowd.bag && !prank && g.ending === null) {
+    $("prank").hidden = false;
+    set($("prank"), "무리에 봉지 F");
+  }
   $("chat").hidden = g.reading || g.chatEnd <= t;
   const latest = g.chat.at(-1);
   if (latest)
@@ -1020,7 +1239,8 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
   ready = false;
 }
-let drawnTypos = 0,
+let lastLens = 0,
+  drawnTypos = 0,
   lastView = "";
 const original = document.createElement("canvas");
 original.width = 1024;
@@ -1048,9 +1268,18 @@ function frame() {
     drawnTypos = g.typos;
     const c = homework.map.image.getContext("2d");
     c.fillStyle = "#1c2634";
-    c.fillRect(78, 532, 940, 78);
+    c.drawImage(original, 0, 0);
+    c.fillRect(78, 620 - 54 * g.typos - 26, 940, 54 * g.typos + 26);
     c.fillStyle = "#ffaf84";
-    c.fillText("    아망함ㅋㅋㅋ".repeat(Math.min(2, g.typos)) + " ▎", 94, 577);
+    nonsense
+      .slice(0, g.typos)
+      .forEach((line, i) =>
+        c.fillText(
+          "    " + line + (i === g.typos - 1 ? " ▎" : ""),
+          94,
+          577 - 54 * (g.typos - 1 - i),
+        ),
+      );
     homework.map.needsUpdate = true;
   } else if (drawnTypos && (!typing || !g.typos)) {
     drawnTypos = 0;
@@ -1105,26 +1334,55 @@ function frame() {
   heldBag.position.set(-reach, -0.135 - Math.max(0, elapsed - 0.55), -0.4);
   heldBag.rotation.set(-0.28, 0, 0.24 + shake * 0.25);
   cam.updateMatrixWorld();
-  led.visible = g.risk >= 62;
+  extras(g.time);
+  const tracking = g.risk >= 65;
+  const direction = new T.Vector3(
+    p.x - cctv.position.x,
+    cam.position.y - cctv.position.y,
+    p.z - cctv.position.z,
+  );
+  const desired = tracking
+    ? new T.Quaternion().setFromUnitVectors(
+        new T.Vector3(0, 0, 1),
+        direction.normalize(),
+      )
+    : new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.44);
+  lens.quaternion.rotateTowards(desired, Math.max(0, g.time - lastLens) * 1.6);
+  if (!tracking) lens.quaternion.copy(desired);
+  lastLens = g.time;
+  led.visible = tracking && Math.floor(g.time * 8) % 2 === 0;
+  roller.root.visible = false;
   const bubbleRects = [];
   for (const [index, a] of people.entries()) {
     if (a.manager) {
-      const m = g.manager;
+      const m = g.manager,
+        target = m.diversion || p;
+      const rolling = m.rolling && (m.chasing || !!m.diversion);
+      a.root.visible = !rolling;
+      roller.root.visible = rolling;
+      roller.root.position.set(m.x, 0, m.z);
+      roller.root.rotation.y = Math.atan2(target.x - m.x, target.z - m.z);
+      const moving = (m.chasing || !!m.diversion) && !m.diversion?.checked;
       a.root.position.set(
         m.x,
-        m.chasing ? 0.027 * Math.abs(Math.sin(g.time * 6)) : 0,
+        moving ? 0.027 * Math.abs(Math.sin(g.time * 6)) : 0,
         m.z,
       );
       a.legs.forEach(
         (leg, i) =>
-          (leg.rotation.x = m.chasing
+          (leg.rotation.x = moving
             ? (i ? 1 : -1) * 0.24 * Math.sin(g.time * 6)
             : 0),
       );
-      a.root.rotation.y = Math.atan2(p.x - m.x, p.z - m.z);
+      a.root.rotation.y = Math.atan2(target.x - m.x, target.z - m.z);
       continue;
     }
     const npc = g.crowd[index];
+    a.root.visible = g.visit?.npc !== npc;
+    if (!a.root.visible) {
+      a.bubble.hidden = true;
+      continue;
+    }
     const covered = g.prank?.victim === npc;
     a.hood.visible = covered;
     a.phones.visible = !covered && npc.phones;
