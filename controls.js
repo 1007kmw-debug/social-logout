@@ -1,4 +1,31 @@
 import { move } from "./world.js";
+const radians = Math.PI / 180;
+const clamp = (value, max) => Math.max(-max, Math.min(max, value));
+export const limitPitch = (p, pitch) =>
+  clamp(pitch, (p.seat < 0 ? 75 : 45) * radians);
+
+export function rotate(target, player, mx, my, sensitivity) {
+  target.yaw -= mx * sensitivity;
+  if (player.seat >= 0) target.yaw = clamp(target.yaw, 85 * radians);
+  target.pitch = limitPitch(player, target.pitch - my * sensitivity);
+}
+
+export function smoothLook(player, target, dt) {
+  const alpha = 1 - Math.exp(-32 * dt);
+  for (const axis of ["yaw", "pitch"]) {
+    const delta = target[axis] - player[axis];
+    player[axis] += Math.abs(delta) < 0.00001 ? delta : delta * alpha;
+  }
+}
+
+// Three.js cameras face local -Z, with +X to the right.
+export function travel(yaw, x, z, dt) {
+  const speed = (dt * 2.55) / Math.max(1, Math.hypot(x, z));
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  return [(x * c + z * s) * speed, (z * c - x * s) * speed];
+}
+
 export function controls(canvas, state, active) {
   const held = new Set(),
     stick = document.querySelector("#stick");
@@ -6,15 +33,43 @@ export function controls(canvas, state, active) {
     dz = 0,
     look = null,
     joystick = null;
+  const slider = document.getElementById("sensitivity");
+  const updateSensitivity = () => {
+    document.getElementById("gainValue").textContent =
+      Number(slider.value).toFixed(1) + "×";
+  };
+  slider.oninput = updateSensitivity;
+  updateSensitivity();
+  const target = {};
+  let current, seat;
+  const playing = () => active() && state().ending === null;
+  const locked = () => document.pointerLockElement === canvas;
+  function sync() {
+    current = state().player;
+    seat = current.seat;
+    target.yaw = current.yaw;
+    target.pitch = current.pitch;
+  }
+  function turn(x, y, touch = false) {
+    if (!playing()) return;
+    if (current !== state().player || seat !== current.seat) sync();
+    const scale = touch ? 0.007 : 0.0035;
+    rotate(target, current, x, y, scale * Number(slider.value));
+  }
   const keys = ["snack", "cough", "ice", "defend"];
   window.onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !active()) return;
     const g = state(),
       k = e.code;
+    if (k === "Escape" && locked()) {
+      document.exitPointerLock();
+      return;
+    }
     if (g.ending !== null) {
       if (k === "KeyR") document.querySelector("#reset").click();
       return;
     }
+    if (e.target === slider && k.startsWith("Arrow")) return;
     if (k === "KeyE") {
       if (!e.repeat) document.querySelector("#seat").click();
       return;
@@ -36,22 +91,46 @@ export function controls(canvas, state, active) {
   };
   window.onkeyup = (e) => held.delete(e.code);
   canvas.style.touchAction = stick.style.touchAction = "none";
+  // A short primary click locks the mouse. A drag never requests lock.
   canvas.onpointerdown = (e) => {
-    if (!active() || look) return;
+    if (!playing() || locked() || look || e.button !== 0) return;
+    if (document.querySelector("#lookPanel").matches(":popover-open")) return;
+    look = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
     canvas.setPointerCapture(e.pointerId);
-    look = e;
   };
   canvas.onpointermove = (e) => {
-    if (look?.pointerId !== e.pointerId) return;
-    const p = state().player;
-    p.yaw -= (e.clientX - look.clientX) * 0.005;
-    p.pitch = Math.min(
-      0.95,
-      Math.max(-1.2, p.pitch - (e.clientY - look.clientY) * 0.005),
-    );
-    look = e;
+    if (locked() || look?.id !== e.pointerId) return;
+    const x = e.clientX - look.x,
+      y = e.clientY - look.y;
+    if (!look.drag && Math.hypot(x, y) < 3) return;
+    look.drag = true;
+    look.x = e.clientX;
+    look.y = e.clientY;
+    turn(x, y, e.pointerType !== "mouse");
   };
-  canvas.onlostpointercapture = () => (look = null);
+  canvas.onpointerup = (e) => {
+    if (look?.id !== e.pointerId) return;
+    const click = !look.drag && e.pointerType === "mouse" && playing();
+    look = null;
+    if (click && canvas.requestPointerLock) {
+      try {
+        canvas.requestPointerLock()?.catch(() => {});
+      } catch {}
+    }
+  };
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (look?.id === e.pointerId) look = null;
+  };
+  document.addEventListener("mousemove", (e) => {
+    if (locked()) turn(e.movementX, e.movementY);
+  });
+  document.addEventListener("pointerlockchange", () => {
+    look = null;
+    sync();
+    if (locked()) document.activeElement?.blur();
+    document.body.classList.toggle("locked", locked());
+    if (locked() && !playing()) document.exitPointerLock();
+  });
   function update(e) {
     if (e.pointerId !== joystick) return;
     const b = stick.getBoundingClientRect(),
@@ -64,31 +143,40 @@ export function controls(canvas, state, active) {
       "translate(" + dx * 30 + "px," + dz * 30 + "px)";
   }
   stick.onpointerdown = (e) => {
+    if (joystick !== null || !playing() || state().player.seat >= 0) return;
     joystick = e.pointerId;
     stick.setPointerCapture(joystick);
     update(e);
   };
   stick.onpointermove = update;
-  stick.onlostpointercapture = () => {
+  function stopStick(e) {
+    if (e && e.pointerId !== joystick) return;
     joystick = null;
     dx = dz = 0;
     stick.firstElementChild.style.transform = "";
-  };
-  window.onblur = () => {
+  }
+  stick.onpointerup =
+    stick.onpointercancel =
+    stick.onlostpointercapture =
+      stopStick;
+  function reset() {
     held.clear();
     look = null;
-    stick.onlostpointercapture();
-  };
-  return (dt) => {
+    stopStick();
+    sync();
+  }
+  window.addEventListener("blur", reset);
+  document.addEventListener("visibilitychange", reset);
+  function step(dt) {
     const g = state(),
       p = g.player;
+    if (current !== p || seat !== p.seat) reset();
+    smoothLook(p, target, dt);
     if (p.seat >= 0) return;
     const key = (a, b) => Number(held.has(a) || held.has(b));
     const x = dx + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
       z = dz + key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
-    const speed = (dt * 2.55) / Math.max(1, Math.hypot(x, z)),
-      c = Math.cos(p.yaw),
-      s = Math.sin(p.yaw);
-    move(p, (x * c + z * s) * speed, (z * c - x * s) * speed, g.manager);
-  };
+    move(p, ...travel(p.yaw, x, z, dt), g.manager);
+  }
+  return { step, reset };
 }

@@ -1,5 +1,5 @@
 import { seats, distance } from "./world.js";
-import { controls } from "./controls.js";
+import { controls, limitPitch } from "./controls.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -717,7 +717,7 @@ function hud() {
 }
 let started = false,
   biteTime = -10;
-const walk = controls(
+const input = controls(
   renderer.domElement,
   () => g,
   () => started,
@@ -773,13 +773,16 @@ function advance() {
   prev = now;
   while (dt > 0 && g.ending === null) {
     let step = Math.min(dt, 0.1);
-    walk(step);
+    input.step(step);
     g.tick(step);
     dt -= step;
   }
 }
 function finish() {
   if (g.ending === null || !$("result").hidden) return;
+  input.reset();
+  if (document.pointerLockElement === renderer.domElement)
+    document.exitPointerLock();
   report(g);
   play("stamp", 0.42);
   document.querySelector("header").inert = true;
@@ -792,8 +795,10 @@ for (const key of ["seat", "snack", "cough", "ice", "defend"])
     play("unlock");
     advance();
     const before = g.food;
-    if (key === "seat") g.toggleSeat();
-    else g.action(key);
+    if (key === "seat") {
+      g.toggleSeat();
+      input.reset();
+    } else g.action(key);
     if (g.food > before) {
       biteTime = g.time;
       crumbs();
@@ -805,6 +810,7 @@ for (const key of ["seat", "snack", "cough", "ice", "defend"])
 $("reset").onclick = () => {
   play("stop");
   g = game(play);
+  input.reset();
 
   biteTime = -10;
   document.querySelectorAll(".crumb,.gain").forEach((el) => el.remove());
@@ -898,7 +904,12 @@ function frame() {
   moving = active;
   let shake = kick * Math.sin(age * (kick > 0 ? 27 : 57)) * Math.exp(-age * 6);
   cam.position.set(p.x, p.seat < 0 ? 1.69 : mobile ? 1.61 : 1.49, p.z);
-  cam.rotation.set(p.pitch + 0.052 * shake, p.yaw, 0.018 * shake, "YXZ");
+  cam.rotation.set(
+    limitPitch(p, p.pitch + 0.052 * shake),
+    p.yaw,
+    0.018 * shake,
+    "YXZ",
+  );
   heldMug.visible = p.seat < 0 && g.lastAction === "ice" && age < 0.86;
   heldBag.visible = p.seat < 0 && elapsed < 0.86 && !typing;
   const reach = Math.min(0.18, cam.aspect * 0.18);

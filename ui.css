@@ -863,3 +863,63 @@ body > canvas:active {
     font-size: 11px;
   }
 }
+header,
+footer,
+aside,
+#chat,
+#lockHint {
+  pointer-events: none;
+}
+header button,
+footer button {
+  pointer-events: auto;
+}
+#lookPanel {
+  position: fixed;
+  inset: calc(max(3vh, env(safe-area-inset-top)) + 65px) 3% auto auto;
+  margin: 0;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  padding: 16px;
+  background: #202422f7;
+  color: white;
+  width: min(260px, 92vw);
+}
+#gainValue {
+  float: right;
+  color: #ffdb99;
+}
+#sensitivity {
+  display: block;
+  width: 100%;
+  margin: 15px 0 4px;
+  touch-action: none;
+  accent-color: #ffdb99;
+}
+#lockHint {
+  display: none;
+  position: fixed;
+  top: calc(3vh + 66px);
+  right: 3%;
+  color: white;
+  background: #202422dc;
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.locked #lockHint {
+  display: block;
+}
+@media (max-width: 980px) {
+  #tools {
+    gap: 5px;
+  }
+  #tools button {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 700px) {
+  #lookPanel {
+    top: calc(max(3vh, env(safe-area-inset-top)) + 111px);
+  }
+}

@@ -84,3 +84,32 @@ test("완식과 야반도주, 최단기 퇴실", () => {
   for (let i = 0; i < 20; i++) f.action("cough");
   assert.equal(f.title, "스카 최단기 컷");
 });
+
+import { rotate, smoothLook, travel } from "./controls.js";
+test("착석 ±85°/45°, 기립 연속 회전과 ±75°", () => {
+  for (const sign of [-1, 1]) {
+    const target = { yaw: 0, pitch: 0 };
+    rotate(target, { seat: 0 }, -sign * 10, -sign * 10, 1);
+    assert.equal(target.yaw, sign * 85 * (Math.PI / 180));
+    assert.equal(target.pitch, (sign * Math.PI) / 4);
+    rotate(target, { seat: -1 }, -sign * 20, sign * 10, 1);
+    assert.ok(Math.abs(target.yaw) > Math.PI * 6);
+    assert.equal(target.pitch, -sign * 75 * (Math.PI / 180));
+  }
+});
+test("감쇠의 프레임 독립성과 시선 기준 전진·게걸음", () => {
+  const target = { yaw: 1, pitch: 0.2 },
+    p = { yaw: 0, pitch: 0 },
+    q = { ...p };
+  smoothLook(p, target, 0.1);
+  for (let i = 0; i < 10; i++) smoothLook(q, target, 0.01);
+  assert.ok(Math.abs(p.yaw - q.yaw) < 1e-10);
+  for (const yaw of [0, Math.PI / 2, -Math.PI, Math.PI * 7.25]) {
+    const [x, z] = travel(yaw, 0, -1, 1),
+      [r, s] = travel(yaw, 1, 0, 1);
+    assert.ok(Math.abs(x + Math.sin(yaw) * 2.55) < 1e-10);
+    assert.ok(Math.abs(z + Math.cos(yaw) * 2.55) < 1e-10);
+    assert.ok(Math.abs(r + z) + Math.abs(s - x) < 1e-10);
+    assert.ok(Math.abs(Math.hypot(...travel(yaw, 1, -1, 1)) - 2.55) < 1e-10);
+  }
+});
