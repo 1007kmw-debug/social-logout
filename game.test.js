@@ -393,3 +393,95 @@ test("근거리에서만 정색, CCTV 지목, 포스트잇으로 해산시키고
   assert.equal(a.phase, "leave");
   assert.ok(g.achievements.has("스카 자경단"));
 });
+
+test("행동 메뉴 8종과 실제 공부 시간, 착석 해제", () => {
+  const g = game();
+  assert.equal(new Set(g.crowd.map((n) => n.role)).size, 6);
+  g.dry = 50;
+  for (let i = 0; i < 8; i++) g.sandbox.doAction(i);
+  assert.equal(g.life.height, 1);
+  assert.equal(g.dry, 20);
+  assert.equal(g.peak, 93);
+  assert.equal(g.life.bags, 1);
+  const student = game();
+  student.sandbox.doAction(7);
+  advanceSeconds(student, 31);
+  assert.ok(student.achievements.has("본말전도"));
+  student.toggleSeat();
+  const study = student.life.study;
+  advanceSeconds(student, 1);
+  assert.equal(student.life.study, study);
+});
+test("눈싸움은 시선을 유지할 때만 승리한다", () => {
+  const g = game();
+  g.toggleSeat();
+  Object.assign(g.player, { x: 0, z: 0, yaw: 0 });
+  Object.assign(g.manager, { x: 0, z: -2 });
+  assert.equal(g.sandbox.target(), g.manager);
+  g.sandbox.interact(g.manager, 0);
+  g.player.yaw = 1.5;
+  g.tick(0.1);
+  assert.equal(g.life.losses, 1);
+  g.player.yaw = 0;
+  g.sandbox.interact(g.manager, 0);
+  advanceSeconds(g, 5.2);
+  assert.equal(g.life.wins, 1);
+  assert.ok(g.achievements.has("기싸움 합격"));
+});
+test("전 좌석에 한 개씩 배급, 중복 배급은 무효", () => {
+  const g = game();
+  g.toggleSeat();
+  for (const n of g.crowd) {
+    Object.assign(g.player, {
+      x: 0,
+      z: n.z,
+      yaw: (-Math.sign(n.x) * Math.PI) / 2,
+    });
+    assert.equal(g.sandbox.target(), n);
+    g.sandbox.interact(n, 0);
+    g.sandbox.interact(n, 0);
+  }
+  assert.equal(g.life.shared.size, 6);
+  assert.ok(g.achievements.has("공동정범"));
+});
+test("전체방은 익명 좌석 노출, 본인 글만 삭제, 투표 중복 방지", () => {
+  const g = game();
+  g.risk = 44;
+  g.sandbox.chat("expose");
+  assert.match(g.chat[0].sender, /C-14/);
+  g.sandbox.chat("erase");
+  assert.ok(g.chat[0].deleted);
+  g.tick(0.1);
+  g.sandbox.chat("vote");
+  g.sandbox.chat("vote");
+  assert.equal(g.life.vote.yes, 1);
+  advanceSeconds(g, 15);
+  assert.ok(g.life.vote.done);
+  assert.ok(g.chat.some((m) => m.text.includes("님이잖아요")));
+});
+test("무리에 합류한 뒤 기출문제로 해산", () => {
+  const g = gathering(),
+    a = g.gathering;
+  g.toggleSeat();
+  Object.assign(g.player, { x: a.x, z: a.z + 1, yaw: 0 });
+  g.sandbox.interact(a, 0);
+  assert.match(a.retort, /누구세요/);
+  advanceSeconds(g, 2.1);
+  g.sandbox.interact(a, 2);
+  assert.equal(g.life.dispersals, 1);
+});
+
+test("입구 양쪽 관리실과 키오스크를 시선으로 선택한다", () => {
+  const g = game();
+  g.toggleSeat();
+  Object.assign(g.player, { x: -1.35, z: -7.3, yaw: 0 });
+  const office = g.sandbox.target();
+  assert.equal(office.id, "관리실");
+  g.sandbox.interact(office, 0);
+  assert.ok(g.life.caught > 0);
+  g.player.x = 1.35;
+  const kiosk = g.sandbox.target();
+  assert.equal(kiosk.id, "키오스크");
+  assert.equal(g.sandbox.interact(kiosk, 0), "reset");
+  assert.ok(g.achievements.has("퇴실 후 재입실"));
+});

@@ -13,12 +13,22 @@
     <div class="guide">
       화면 클릭으로 마우스 잠금 · Esc 해제<br />드래그로 둘러보기 · E 일어서기 /
       앉기<br />이동 WASD · 방향키 · 조이스틱<br />행동 1–4 · 앉으면 A S W D<br />F
-      봉지 씌우기 · C 전체방
+      대상 행동 · C 전체방 · Q 행동 메뉴
     </div>
+    <label for="goal">오늘의 공부 목표</label>
+    <input id="goal" maxlength="24" placeholder="예) 토익 950점 달성" />
+    <button id="album">내 업적 도감</button>
     <button id="start" autofocus>
       시작하기 <span aria-hidden="true">→</span>
     </button>
   </dialog>
+  <dialog id="menu">
+    <strong id="menuTitle"></strong>
+    <div id="options"></div>
+    <button id="back">닫기</button>
+  </dialog>
+  <button id="quick" hidden>행동 Q</button>
+  <div id="caption" hidden></div>
   <header>
     <section id="meters">
       <div>과자 완식 <b id="food"></b><i></i></div>
@@ -69,6 +79,10 @@
       ><button id="leaveRoom" aria-label="닫기">닫기 C</button>
     </div>
     <button id="callout" hidden>익명 저격 보내기</button>
+    <div id="chatActions">
+      <button id="expose">익명 저격</button><button id="mom">엄마에게</button
+      ><button id="erase">내 글 삭제</button><button id="vote" hidden></button>
+    </div>
     <div id="history" role="log"></div>
   </dialog>
   <div id="sticky" hidden>
@@ -110,11 +124,12 @@
   </footer>
   <div id="result" hidden>
     <div id="sheet">
-      <canvas id="paper" width="960" height="1060"></canvas
+      <canvas id="paper" width="960" height="1410"></canvas
       ><canvas id="stamp" width="220" height="220"></canvas>
     </div>
     <nav>
-      <button id="save">PNG 저장</button><button id="copy">링크 복사</button
+      <button id="collection">업적 도감</button
+      ><button id="save">PNG 저장</button><button id="copy">링크 복사</button
       ><button id="reset">다시 하기</button>
     </nav>
     <input id="link" hidden readonly aria-label="게임 링크" />

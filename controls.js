@@ -76,6 +76,10 @@ export function controls(canvas, state, active) {
       if (!e.repeat) document.getElementById(response).click();
       return;
     }
+    if (k === "KeyQ") {
+      if (!e.repeat) document.getElementById("quick").click();
+      return;
+    }
     if (k === "KeyC" || k === "KeyF") {
       if (!e.repeat)
         document.getElementById(k === "KeyC" ? "messages" : "prank").click();

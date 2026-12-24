@@ -1,3 +1,4 @@
+import { sandbox } from "./sandbox.js";
 import { incidents, nonsense } from "./incidents.js";
 import { react, outbox } from "./reactions.js";
 export const noises = [
@@ -96,6 +97,28 @@ export function game(sound = () => {}, random = Math.random) {
   const p = g.player,
     m = g.manager;
   g.events = incidents(g, random, sound, note, post, deliver);
+  g.sandbox = sandbox(g, {
+    random,
+    sound,
+    note,
+    post,
+    deliver,
+    addRisk,
+    alert: () =>
+      react(
+        g,
+        g.crowd
+          .map((a) => ({ a, d: distance(p, a) }))
+          .sort((a, b) => a.d - b.d),
+        0,
+        random,
+        complaints,
+      ),
+  });
+  g.directPrank = (n) => {
+    if (g.prank || n === g.gathering) return action("prank");
+    prank(n);
+  };
   function note(msg) {
     g.notice = msg;
     g.noticeEnd = g.time + 1.35;
@@ -107,9 +130,10 @@ export function game(sound = () => {}, random = Math.random) {
     const entry = { ...message, time: g.time };
     const { rank } = entry;
     g.chat.push(entry);
-    g.chats++;
+    if (!entry.mine) g.chats++;
+    if (!entry.mine && rank >= 2) g.life.complaints++;
     if (!g.reading) g.unread++;
-    if (!g.best || rank >= g.best.rank) g.best = entry;
+    if (!entry.mine && (!g.best || rank >= g.best.rank)) g.best = entry;
     if (g.chats >= 8) g.achievements.add("오픈채팅 박제왕");
     g.chatEnd = g.time + 3;
     sound("ping");
@@ -119,7 +143,7 @@ export function game(sound = () => {}, random = Math.random) {
     let nearest = null,
       d = 1.45;
     for (const a of g.crowd) {
-      if (g.visit?.npc === a) continue;
+      if (g.visit?.npc === a || g.time < a.away) continue;
       const r = distance(a, p);
       if (r < d) {
         nearest = a;
@@ -128,8 +152,7 @@ export function game(sound = () => {}, random = Math.random) {
     }
     return nearest;
   }
-  function prank() {
-    const victim = nearStudent();
+  function prank(victim = nearStudent()) {
     if (g.prank) {
       if (g.time < g.prank.start + 4)
         return note(
@@ -156,6 +179,7 @@ export function game(sound = () => {}, random = Math.random) {
   function toggleSeat() {
     if (g.ending !== null) return;
     g.typing = 0;
+    g.sandbox.stop();
     if (p.seat >= 0) {
       p.x += p.x > 0 ? -1.15 : 1.15;
       p.seat = -1;
@@ -170,6 +194,7 @@ export function game(sound = () => {}, random = Math.random) {
     }
   }
   function finish(n, msg) {
+    if (n === 3 && g.time <= 420) g.achievements.add("당일권 7분 사용");
     g.ending = n;
     g.reason = msg;
     g.title =
@@ -192,6 +217,7 @@ export function game(sound = () => {}, random = Math.random) {
     if (n === 3) sound("excuse_me");
   }
   function addRisk(cost) {
+    if (cost > 0) g.life.disturbances++;
     g.risk = Math.min(100, g.risk + cost);
     const index = Math.floor(g.risk / 20) - 1;
     if (index >= 0 && index < notes.length && index > stickyIndex) {
@@ -205,6 +231,7 @@ export function game(sound = () => {}, random = Math.random) {
     else if (g.risk >= 62) m.chasing = true;
   }
   function action(key) {
+    g.sandbox.stop();
     if (g.ending !== null) return;
     if (["callout", "stern", "point", "slap"].includes(key)) {
       g.events.respond(key);
@@ -274,7 +301,16 @@ export function game(sound = () => {}, random = Math.random) {
       }
       if (!combo && p.seat >= 0) return;
     }
-    if (key === "snack") g.typing = 0;
+    if (key === "snack") {
+      g.typing = 0;
+      const partner = g.crowd.find(
+        (n) => n.role === "먹방 공범" && !(n.away > g.time),
+      );
+      if (partner) {
+        partner.perform = t + 2;
+        g.sandbox.say(partner, "저도 한 입만요.", 2);
+      }
+    }
     const [label, clip, db, cost] = {
       snack: ["바스락", "crinkle", 66, 4],
       cough: [
@@ -368,6 +404,7 @@ export function game(sound = () => {}, random = Math.random) {
     const message = messages.take(t);
     if (message) deliver(message);
     const sticky = stickies.take(t);
+    if (sticky) g.life.complaints++;
     if (sticky) g.sticky = { ...sticky, until: t + 4 };
     if (t >= g.until) g.noise = null;
     if (t >= next) {
@@ -386,6 +423,9 @@ export function game(sound = () => {}, random = Math.random) {
     }
     if (g.ending !== null) return;
     g.events.tick(dt);
+    g.sandbox.tick(dt);
+    if (g.ending !== null || g.life.duel || (!m.diversion && t < m.rest))
+      return;
     if (m.diversion && t >= m.diversion.until) {
       m.diversion = null;
       repath = 0;

@@ -7,6 +7,14 @@ export const nonsense = [
 ];
 export const whispers = ["야 이거 봐봐ㅋㅋ", "속닥속닥", "진짜로??"];
 const reasons = {
+  "기싸움 합격": "사장님이 먼저 시선을 피했습니다. 물은 안 드셨습니다.",
+  공동정범: "전 좌석에 감자칩이 배급되어 최초 개봉자를 찾지 못했습니다.",
+  "여론조작 실패": "익명 제보 감사합니다. 좌석 번호도 잘 보입니다.",
+  본말전도: "공부하는 척하다가 실제로 과제를 제출하셨습니다.",
+  "전 좌석 이용 완료": "좌석 이동 기록만 보면 시설 점검 담당자입니다.",
+  "당일권 7분 사용": "이용권 유효 기간이 이용 의지보다 길었습니다.",
+  "공부하러 왔는데요": "이용 목적대로 이용하신 점을 이례적으로 기록합니다.",
+  "퇴실 후 재입실": "퇴실 처리가 끝나기도 전에 다시 결제하셨습니다.",
   "스카 자경단": "본인도 과자를 드시면서 1인석 질서를 바로잡으셨습니다.",
   "누명 씌우기 성공": "봉지 소유자와 착용자가 달라 확인에 애를 먹었습니다.",
   "배신자 목격": "감자칩 한 개의 소유권 이전을 현장에서 목격하셨습니다.",
@@ -63,6 +71,7 @@ export function incidents(g, random, sound, note, post, deliver) {
     if (a.pressure >= 100) {
       a.phase = "leave";
       a.exit = Math.max(g.time, a.replyUntil);
+      g.life.dispersals++;
       g.achievements.add("스카 자경단");
       note("스카 자경단 · 1인석 인원 정상화");
     }
@@ -123,7 +132,11 @@ export function incidents(g, random, sound, note, post, deliver) {
       t = g.time;
     if (!a && appearances < 2 && t >= next) {
       const options = g.crowd.filter(
-        (n) => n.id !== lastSeat && n !== g.prank?.victim && n !== g.visit?.npc,
+        (n) =>
+          !(n.away > t) &&
+          n.id !== lastSeat &&
+          n !== g.prank?.victim &&
+          n !== g.visit?.npc,
       );
       const host = options[Math.floor(random() * options.length)];
       appearances++;
@@ -182,7 +195,12 @@ export function incidents(g, random, sound, note, post, deliver) {
       const kind = visits[0];
       const candidates = g.crowd
         .slice(0, 4)
-        .filter((n) => n.id !== g.gathering?.seat && n !== g.prank?.victim);
+        .filter(
+          (n) =>
+            !(n.away > t) &&
+            n.id !== g.gathering?.seat &&
+            n !== g.prank?.victim,
+        );
       const npc =
         candidates[Math.floor(random() * Math.min(candidates.length, 2))];
       if (!npc || (kind === "chip" && g.prank)) return;
@@ -266,6 +284,7 @@ export function incidents(g, random, sound, note, post, deliver) {
   }
   return {
     nearby,
+    pressure,
     aim,
     respond,
     tick(dt) {

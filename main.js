@@ -1,3 +1,5 @@
+import { menus, menuHud, remember } from "./menus.js";
+import { actions, stations } from "./sandbox.js";
 import { nonsense, whispers } from "./incidents.js";
 import { glance } from "./reactions.js";
 import { seats, distance } from "./world.js";
@@ -904,6 +906,7 @@ function extras(t) {
       const index = Math.floor((t - a.talk) / 1.36);
       if (j === index % a.size) speak(kid, whispers[index % 3]);
     }
+    if (j === 0 && t < a.retortEnd) speak(kid, a.retort);
     if (leaving && t >= a.exit) {
       if (j === 0 && t - a.exit < 1.15) speak(kid, "아 여기 분위기 왜 이럼…");
       if (j === 1 && t - a.exit >= 1.15 && t - a.exit < 2.6)
@@ -985,6 +988,118 @@ const $ = (id) => document.getElementById(id);
 import { game, notes } from "./game.js";
 import { report } from "./report.js";
 import { pauseAudio } from "./audio.js";
+for (const station of stations) {
+  box(scene, 0x3a403d, station.x, 1, station.z, 0.62, 2, 0.17);
+  box(
+    scene,
+    sign(station.id, "#30483f", "#fff9ea", 105),
+    station.x,
+    1.8,
+    station.z + 0.09,
+    0.61,
+    0.155,
+    0.02,
+  );
+  box(
+    scene,
+    sign(
+      station.x > 0 ? "당일권 구매" : "직원 전용",
+      "#f2eede",
+      "#30483f",
+      100,
+    ),
+    station.x,
+    1.24,
+    station.z + 0.1,
+    0.54,
+    0.25,
+    0.02,
+  );
+}
+const props = actions.map(() => group(cam, 0, 0, -0.5));
+cyl(props[0], 0x858982, 0, 0, 0, 0.12, 0.24, 0.12);
+cyl(props[0], white, 0, 0.19, 0, 0.012, 0.16, 0.012);
+const plastics = Array.from({ length: 5 }, (_, i) =>
+  box(
+    props[1],
+    0xf1ece0,
+    i * 0.035 - 0.08,
+    i * 0.013,
+    i * 0.012,
+    0.23,
+    0.24,
+    0.01,
+  ),
+);
+box(
+  props[3],
+  sign("인강  ▶  스피커", "#222526", "#f8e3b0"),
+  0,
+  0,
+  0,
+  0.32,
+  0.072,
+  0.01,
+);
+for (const side of [-1, 1]) {
+  ball(props[4], 0xdca780, side * 0.14, 0, 0, 0.08, 0.12, 0.08);
+  box(props[4], dark, side * 0.14, -0.15, 0, 0.09, 0.24, 0.09);
+}
+ball(props[5], 0xfffae2, 0, 0, 0, 0.09, 0.13, 0.09);
+box(props[6], white, 0, 0, 0, 0.08, 0.06, 0.075);
+for (const x of [-0.019, 0.019])
+  cyl(props[6], 0x8c8984, x, 0.056, 0, 0.01, 0.055, 0.01);
+box(props[7], 0xfdf8e5, 0, 0, 0, 0.34, 0.22, 0.01);
+box(
+  props[7],
+  sign("기출문제   1 / 380", "#fdf8e5", "#353532"),
+  0,
+  0.05,
+  0.01,
+  0.3,
+  0.065,
+  0.01,
+);
+const page = box(props[7], 0xede8d4, 0, 0, 0, 0.165, 0.215, 0.002);
+const staffBag = packet.clone();
+scene.add(staffBag);
+staffBag.scale.setScalar(0.68);
+for (const actor of people.filter((a) => !a.manager)) {
+  actor.mask = box(actor.head, 0xe5eff3, 0, -0.052, 0.118, 0.22, 0.095, 0.06);
+  actor.pack = packet.clone();
+  actor.body.add(actor.pack);
+  actor.pack.scale.setScalar(0.5);
+  actor.pack.position.set(0.2, 1, 0.29);
+  actor.marker = box(actor.body, 0xe7e05a, 0, 0.811, 0.51, 0.34, 0.006, 0.25);
+}
+function animateProps() {
+  const s = g.life,
+    t = g.time,
+    u = t - s.start;
+  props.forEach((o, i) => {
+    o.visible = i === s.effect && (i === 7 ? s.reading : t < s.until);
+    if (!o.visible) return;
+    o.position.y = -0.15 + 0.018 * Math.sin(u * 9);
+    o.rotation.z = 0.07 * Math.sin(u * 8);
+  });
+  if (s.effect === 1)
+    plastics.forEach((o, i) => {
+      o.visible = i <= s.bags;
+      o.rotation.z = 0.34 * Math.sin(i + u * 16);
+    });
+  if (s.effect === 4) props[4].scale.x = 1 + Math.sin(u * 1.57) * cam.aspect;
+  if (s.reading) {
+    page.rotation.y = -Math.PI * ((u * 3) % 1);
+    page.position.x = 0.082 * Math.cos(page.rotation.y);
+  }
+  staffBag.visible = t < s.caught;
+  if (staffBag.visible)
+    staffBag.position.set(
+      g.manager.x + 0.19,
+      1.22 - Math.min(0.8, Math.max(0, t - s.caught + 1)),
+      g.manager.z + 0.19,
+    );
+}
 let ready = false,
   mobile,
   g = game(play),
@@ -1121,17 +1236,19 @@ function hud() {
   set($("notice"), g.noticeEnd > t ? g.notice : "");
   set(
     $("warning"),
-    g.manager.diversion
-      ? "사장님 · 집결 좌석 확인 중"
-      : g.time < g.manager.waitUntil
-        ? "사장님 · 잠깐 얘기 좀 하시죠."
-        : g.manager.chasing
-          ? (g.manager.rolling ? "의자 순찰 · " : "사장님 접근 중 · ") +
-            distance(p, g.manager).toFixed(1) +
-            "m"
-          : g.dry > 80
-            ? "기침 임박"
-            : "",
+    g.time < g.manager.rest && !g.manager.diversion
+      ? "사장님 · 잠시 정수기 쪽으로"
+      : g.manager.diversion
+        ? "사장님 · 집결 좌석 확인 중"
+        : g.time < g.manager.waitUntil
+          ? "사장님 · 잠깐 얘기 좀 하시죠."
+          : g.manager.chasing
+            ? (g.manager.rolling ? "의자 순찰 · " : "사장님 접근 중 · ") +
+              distance(p, g.manager).toFixed(1) +
+              "m"
+            : g.dry > 80
+              ? "기침 임박"
+              : "",
   );
   const crowd = g.gathering;
   const talking = crowd?.phase === "talk";
@@ -1166,7 +1283,7 @@ function hud() {
         ? crowd.staring
           ? "시선으로 압박 중 · 말없이 유지"
           : g.events.nearby()
-            ? "뒤에서 응시 · S 기침 · W 얼음 · F 봉지"
+            ? "뒤에서 응시 · S 기침 · W 얼음 · F 행동"
             : "2.5m 안에서 응시 또는 C 익명 저격"
         : "",
     );
@@ -1189,6 +1306,7 @@ function hud() {
     $("prank").hidden = false;
     set($("prank"), "무리에 봉지 F");
   }
+  menuHud(g);
   $("chat").hidden = g.reading || g.chatEnd <= t;
   const latest = g.chat.at(-1);
   if (latest)
@@ -1210,12 +1328,14 @@ let started = false,
 const input = controls(
   renderer.domElement,
   () => g,
-  () => started && !room.open,
+  () => started && !room.open && !$("menu").open,
 );
 $("intro").showModal();
 $("intro").oncancel = (e) => e.preventDefault();
 $("start").onclick = () => {
   play("unlock");
+  g.life.goal = $("goal").value.trim() || g.life.goal;
+  $("quick").hidden = false;
   $("intro").close();
   prev = performance.now();
   started = true;
@@ -1261,6 +1381,7 @@ function advance() {
   let now = performance.now();
   let dt = (now - prev) / 1000;
   prev = now;
+  if ($("menu").open) return;
   while (dt > 0 && g.ending === null) {
     let step = Math.min(dt, 0.1);
     input.step(step);
@@ -1275,6 +1396,8 @@ function finish() {
     document.exitPointerLock();
   room.close();
   $("prank").hidden = true;
+  $("quick").hidden = true;
+  remember(g);
   report(g);
   play("stamp", 0.42);
   document.querySelector("header").inert = true;
@@ -1287,7 +1410,6 @@ for (const key of [
   "cough",
   "ice",
   "defend",
-  "prank",
   "run",
   "stern",
   "point",
@@ -1314,6 +1436,8 @@ $("reset").onclick = () => {
   play("stop");
   historyList.replaceChildren();
   g = game(play);
+  g.life.goal = $("goal").value.trim() || g.life.goal;
+  $("quick").hidden = false;
   input.reset();
 
   biteTime = -10;
@@ -1329,6 +1453,29 @@ $("reset").onclick = () => {
     .animate([{ opacity: 0.4 }, { opacity: 1 }], 300);
   hud();
 };
+menus(
+  () => g,
+  () => input.reset(),
+  (n, i) => {
+    if (n) {
+      if (g.sandbox.interact(n, i) === "reset") {
+        remember(g);
+        $("reset").click();
+        g.achievements.add("퇴실 후 재입실");
+      }
+    } else if (i < 0) g.action("prank");
+    else g.sandbox.doAction(i);
+    hud();
+    finish();
+  },
+  (key) => {
+    g.sandbox.chat(key);
+    if (key === "erase") historyList.replaceChildren();
+    fillRoom();
+    hud();
+    finish();
+  },
+);
 document.addEventListener("pointerdown", () => play("unlock"));
 document.addEventListener("visibilitychange", () => {
   prev = performance.now();
@@ -1431,6 +1578,12 @@ function frame() {
   moving = active;
   let shake = kick * Math.sin(age * (kick > 0 ? 27 : 57)) * Math.exp(-age * 6);
   cam.position.set(p.x, p.seat < 0 ? 1.69 : mobile ? 1.61 : 1.49, p.z);
+  animateProps();
+  cam.position.y -= Math.max(
+    g.life.height * 0.33,
+    g.time < g.life.lowUntil ? 0.86 : 0,
+  );
+  if (g.time < g.life.tremor) cam.position.y += 0.006 * Math.sin(g.time * 40);
   cam.rotation.set(
     limitPitch(p, p.pitch + 0.052 * shake),
     p.yaw,
@@ -1471,13 +1624,18 @@ function frame() {
   for (const [index, a] of people.entries()) {
     if (a.manager) {
       const m = g.manager,
-        target = m.diversion || p;
+        target = g.time < m.rest ? { x: -2, z: -8 } : m.diversion || p;
+      speak(a, g.time < m.speaking ? m.speech : "");
       const rolling = m.rolling && (m.chasing || !!m.diversion);
       a.root.visible = !rolling;
       roller.root.visible = rolling;
       roller.root.position.set(m.x, 0, m.z);
       roller.root.rotation.y = Math.atan2(target.x - m.x, target.z - m.z);
-      const moving = (m.chasing || !!m.diversion) && !m.diversion?.checked;
+      const moving =
+        !g.life.duel &&
+        !(g.time < m.rest) &&
+        (m.chasing || !!m.diversion) &&
+        !m.diversion?.checked;
       a.root.position.set(
         m.x,
         moving ? 0.027 * Math.abs(Math.sin(g.time * 6)) : 0,
@@ -1493,7 +1651,15 @@ function frame() {
       continue;
     }
     const npc = g.crowd[index];
-    a.root.visible = g.visit?.npc !== npc;
+    a.root.visible = g.visit?.npc !== npc && !(g.time < npc.away);
+    const performing = g.time < npc.perform;
+    a.mask.visible = g.time < npc.maskUntil && g.time > npc.maskUntil - 5;
+    a.pack.visible = performing && npc.role === "먹방 공범";
+    a.marker.visible = performing && npc.role === "형광펜";
+    a.body.position.y =
+      performing && npc.role === "다리 떨기"
+        ? 0.012 * Math.sin(g.time * 42)
+        : 0;
     if (!a.root.visible) {
       a.bubble.hidden = true;
       continue;
@@ -1505,7 +1671,9 @@ function frame() {
       ? ["…앞이 안 보여요", "이거 제 거 아닌데요", "어…?"][
           Math.floor((g.time - g.prank.start) / 2) % 3
         ]
-      : npc.line;
+      : g.time < npc.speaking
+        ? npc.speech
+        : npc.line;
     set(a.bubble, phrase);
     const margin = phrase.length * 8 + 20;
     const motion = glance(npc, g.time);
@@ -1535,7 +1703,7 @@ function frame() {
     v.y = 1.6;
     v.project(cam);
     a.bubble.hidden =
-      (!covered && !motion.speak) ||
+      (!covered && !motion.speak && !(g.time < npc.speaking)) ||
       Math.abs(v.x) > 1 ||
       Math.abs(v.y) > 1 ||
       Math.abs(v.z) > 1;

@@ -1174,3 +1174,145 @@ footer button {
   z-index: 3;
   white-space: nowrap;
 }
+#goal,
+#album,
+#menu button,
+#chatActions button,
+#quick {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  background: #efe9db;
+  color: #233a30;
+  font: 600 14px sans-serif;
+}
+#goal {
+  display: block;
+  width: 100%;
+  user-select: text;
+  margin: 7px 0;
+  font-size: 16px;
+  background: #fff;
+}
+#album {
+  margin-bottom: 12px;
+}
+#quick {
+  position: fixed;
+  right: 3vw;
+  top: 33%;
+  z-index: 3;
+  box-shadow: 0 2px 8px #0003;
+}
+#caption {
+  position: fixed;
+  left: 50%;
+  top: 28%;
+  transform: translateX(-50%);
+  background: #22332eef;
+  color: white;
+  padding: 10px 16px;
+  border-radius: 14px;
+  z-index: 3;
+  pointer-events: none;
+  width: max-content;
+  max-width: 90vw;
+}
+#menu {
+  width: min(94vw, 408px);
+  max-height: 95dvh;
+  border: 1px solid #ffffff44;
+  border-radius: 24px;
+  background: #203129f5;
+  color: #fff;
+  text-align: center;
+  padding: 18px;
+}
+#menu::backdrop {
+  background: #1117;
+}
+#options {
+  display: grid;
+  gap: 7px;
+  margin: 16px auto;
+}
+#options.wheel {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle,
+    transparent 27%,
+    #ffffff14 28%,
+    #ffffff14 67%,
+    transparent 68%
+  );
+}
+#options.wheel button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28%;
+  min-height: 42px;
+  font-size: clamp(11px, 3vw, 14px);
+  padding: 4px;
+}
+#menu:has(.wheel) #back {
+  position: absolute;
+  top: 53%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #dfb475;
+}
+#menu button:hover,
+#quick:hover {
+  background: #fed492;
+}
+#chatActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+}
+#chatActions button {
+  font-size: 12px;
+  background: white;
+  padding: 9px;
+}
+#room #history {
+  height: min(42dvh, 380px);
+}
+#sheet {
+  width: min(94vw, 53dvh, 480px);
+}
+@media (max-height: 480px) {
+  #options.wheel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    aspect-ratio: auto;
+    background: none;
+  }
+  #options.wheel button,
+  #menu:has(.wheel) #back {
+    position: static;
+    transform: none;
+    width: 100%;
+    min-height: 34px;
+  }
+}
+
+@media (max-width: 365px) {
+  #options.wheel button {
+    font-size: 10px;
+    min-height: 37px;
+    padding: 2px;
+  }
+}
+#menu button:active {
+  background: #dba560;
+}
+#menu button:focus-visible {
+  outline: 3px solid #e7b969;
+}
+#result nav button {
+  font-size: clamp(12px, 3vw, 15px);
+}
