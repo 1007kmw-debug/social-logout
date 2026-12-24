@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>사회생활 로그아웃 · 1단계 스터디카페</title>
+
+  <link rel="stylesheet" href="/ui.css" />
+  <dialog id="intro" aria-labelledby="title">
+    <div class="ticket">좌석 C-14 <span>01</span></div>
+    <h1 id="title">사회생활 로그아웃<span> · 스터디카페</span></h1>
+    <p>들키지 않고 과자 1봉지 완식</p>
+    <button id="start" autofocus>
+      시작하기 <span aria-hidden="true">→</span>
+    </button>
+  </dialog>
+  <header>
+    <section id="meters">
+      <div>과자 완식 <b id="food"></b><i></i></div>
+      <div>기침 참기 <b id="dry"></b><i></i></div>
+      <div>눈치 <b id="risk"></b><i></i></div>
+    </section>
+    <div id="tools">
+      <button id="run">짐 싸서 도망가기</button>
+      <button id="mute" aria-label="음소거" aria-pressed="false">
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          stroke="white"
+          stroke-width="2"
+          fill="none"
+          stroke-linecap="round"
+        >
+          <path
+            fill="white"
+            stroke-linejoin="round"
+            d="M3 9H7L12 5V19L7 15H3Z"
+          />
+          <path id="sound" d="M16 9Q19 12 16 15M19 6Q25 12 19 18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+  <div id="chat" hidden>
+    <small>스카 이용자 오픈채팅방</small>
+    <div></div>
+  </div>
+  <main>
+    <div id="notice" role="status"></div>
+    <div id="warning"></div>
+    <div id="ambient">
+      <span id="act"></span><strong id="db"></strong><span id="event"></span
+      ><span id="seconds"></span>
+      <div id="track"></div>
+    </div>
+  </main>
+  <footer>
+    <button id="snack">
+      <svg width="44" height="46" viewBox="0 0 48 48">
+        <g transform="rotate(-13 24 24)">
+          <path fill="#e8722e" d="M9 3H39L37 24L39 45H9L11 24Z" />
+          <path stroke="#ffba64" stroke-width="3" d="M10 8H38M10 40H38" />
+          <circle cx="24" cy="24" r="11" fill="#fff5d5" />
+          <ellipse
+            cx="22"
+            cy="22"
+            rx="8"
+            ry="5"
+            fill="#ffba32"
+            transform="rotate(-32 22 22)"
+          />
+          <ellipse
+            cx="27"
+            cy="27"
+            rx="7"
+            ry="4"
+            fill="#f29916"
+            transform="rotate(24 27 27)"
+          />
+        </g></svg
+      ><span id="bite">과자 뜯기</span><kbd>A</kbd>
+    </button>
+    <button id="cough">
+      <svg
+        width="44"
+        height="44"
+        viewBox="0 0 44 44"
+        fill="none"
+        stroke="#5584ac"
+        stroke-width="3.4"
+        stroke-linecap="round"
+      >
+        <path
+          d="M6 17H23A6 6 0 1 0 17 11M3 23H34A5 5 0 1 0 29 18M9 29H24A5 5 0 1 1 19 34"
+        /></svg
+      >기침 빼기<kbd>S</kbd>
+    </button>
+    <button id="defend"><span></span><kbd>D</kbd></button>
+  </footer>
+  <div id="result" hidden>
+    <div id="sheet">
+      <canvas id="paper" width="960" height="1060"></canvas
+      ><canvas id="stamp" width="220" height="220"></canvas>
+    </div>
+    <nav>
+      <button id="save">PNG 저장</button><button id="copy">링크 복사</button
+      ><button id="reset">다시 하기</button>
+    </nav>
+    <input id="link" hidden readonly aria-label="게임 링크" />
+  </div>
+  <script type="module" src="/main.js"></script>
+</html>
