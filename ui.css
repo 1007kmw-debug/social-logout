@@ -1144,3 +1144,33 @@ footer button {
     display: none;
   }
 }
+
+#room[open] ~ main #incident,
+#room[open] ~ #myLine {
+  display: none;
+}
+#responses:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+#responses button {
+  flex: 1;
+  background: #fff1d5;
+  color: #2c3029;
+  min-height: 42px;
+  padding: 4px;
+  font-size: clamp(11px, 3vw, 13px);
+  white-space: nowrap;
+  border-radius: 8px;
+}
+#responses button:disabled {
+  opacity: 0.54;
+}
+#myLine {
+  left: 50%;
+  top: 58%;
+  z-index: 3;
+  white-space: nowrap;
+}

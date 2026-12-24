@@ -95,7 +95,7 @@ export function game(sound = () => {}, random = Math.random) {
   };
   const p = g.player,
     m = g.manager;
-  g.events = incidents(g, random, sound, note, post);
+  g.events = incidents(g, random, sound, note, post, deliver);
   function note(msg) {
     g.notice = msg;
     g.noticeEnd = g.time + 1.35;
@@ -206,7 +206,7 @@ export function game(sound = () => {}, random = Math.random) {
   }
   function action(key) {
     if (g.ending !== null) return;
-    if (key === "callout") {
+    if (["callout", "stern", "point", "slap"].includes(key)) {
       g.events.respond(key);
       return;
     }

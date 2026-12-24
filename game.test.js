@@ -357,3 +357,39 @@ test("연타로 코드가 무너지고 의자 순찰은 코앞에서 정차", ()
   g.action("cough");
   assert.ok(g.achievements.has("사장님 코앞 기침"));
 });
+
+test("퇴장 완료 후 70~90초 뒤 다른 좌석에 한 번만 재집결한다", () => {
+  const g = gathering(),
+    first = g.gathering;
+  advanceSeconds(g, 50);
+  assert.equal(g.gathering, null);
+  assert.ok(!g.achievements.has("스카 자경단"));
+  advanceSeconds(g, 65);
+  assert.equal(g.gathering, null);
+  advanceSeconds(g, 20);
+  assert.notEqual(g.gathering.seat, first.seat);
+  advanceSeconds(g, 155);
+  assert.equal(g.gathering, null);
+});
+test("근거리에서만 정색, CCTV 지목, 포스트잇으로 해산시키고 즉시 채팅을 받는다", () => {
+  const g = gathering(),
+    a = g.gathering;
+  g.toggleSeat();
+  Object.assign(g.player, { x: a.x, z: a.z + 2.51 });
+  for (const key of ["stern", "point", "slap"]) g.action(key);
+  assert.equal(a.pressure, 0);
+  g.player.z = a.z + 2.5;
+  g.action("stern");
+  assert.equal(a.pressure, 42);
+  assert.ok(a.silentUntil > g.time);
+  advanceSeconds(g, 2.3);
+  g.action("stern");
+  assert.equal(a.pressure, 42);
+  g.action("point");
+  assert.equal(a.pressure, 75);
+  advanceSeconds(g, 2.3);
+  g.action("slap");
+  assert.match(g.chat.at(-1).text, /포스트잇/);
+  assert.equal(a.phase, "leave");
+  assert.ok(g.achievements.has("스카 자경단"));
+});

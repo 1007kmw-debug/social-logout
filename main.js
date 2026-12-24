@@ -752,7 +752,82 @@ function speak(actor, line) {
     "px";
   actor.bubble.style.top = (1 - v.y) * innerHeight * 0.5 + "px";
 }
+const warningPaper = paint(
+  512,
+  420,
+  (c) => {
+    c.fillStyle = "#ffef85";
+    c.fillRect(0, 0, 512, 420);
+    c.fillStyle = "#35332c";
+    c.textAlign = "center";
+    c.font = "bold 60px sans-serif";
+    ["조금만 조용히", "부탁드립니다.", "(진지함)"].forEach((line, i) =>
+      c.fillText(line, 256, 115 + i * 112),
+    );
+  },
+  true,
+);
+warningPaper.side = T.DoubleSide;
+const groupMemo = mesh(
+  scene,
+  new T.PlaneGeometry(),
+  warningPaper,
+  0,
+  0,
+  0,
+  0.32,
+  0.265,
+  1,
+);
+const hand = group(scene, 0, 0, 0);
+const finger = cyl(hand, 0xe8b999, 0, 0, 0.081, 0.023, 0.108, 0.023);
+finger.rotation.x = Math.PI / 2;
+ball(hand, 0xe8b999, 0, 0, 0, 0.093, 0.073, 0.112);
+cyl(hand, 0x43494b, 0, 0, -0.13, 0.106, 0.21, 0.106).rotation.x = Math.PI / 2;
+const up = new T.Vector3(0, 0, 1);
+function gesture(a, t) {
+  $("myLine").hidden = !(a && t - a.stern < 1.07);
+  groupMemo.visible = hand.visible = false;
+  if (!a) return;
+  const point = t - a.point,
+    slap = t - a.slap;
+  if (slap >= 0) {
+    const f = clamp((slap - 0.23) / 0.37);
+    groupMemo.visible = true;
+    groupMemo.position
+      .set(0.03, -0.025, -0.4)
+      .applyMatrix4(cam.matrixWorld)
+      .lerp(new T.Vector3(Math.sign(a.x) * 1.52, 0.796, a.z + 0.56), f * f);
+    groupMemo.quaternion
+      .copy(cam.quaternion)
+      .slerp(
+        new T.Quaternion().setFromEuler(
+          new T.Euler(-Math.PI / 2, 0, (Math.sign(a.x) * Math.PI) / 2),
+        ),
+        f,
+      );
+  }
+  if (!(point < 1.9 || slap < 1)) return;
+  hand.visible = true;
+  finger.visible = point < 1.9;
+  const reach = finger.visible
+    ? Math.min(1, point * 4, (1.9 - point) * 3)
+    : Math.min(1, slap * 5, (1 - slap) * 3);
+  hand.position
+    .set(Math.min(0.14, cam.aspect * 0.18), -0.39 + reach * 0.32, -0.42)
+    .applyMatrix4(cam.matrixWorld);
+  if (!finger.visible)
+    hand.position.lerp(groupMemo.position, clamp(reach)).y += 0.046;
+  hand.quaternion.setFromUnitVectors(
+    up,
+    (finger.visible ? cctv.position : groupMemo.position)
+      .clone()
+      .sub(hand.position)
+      .normalize(),
+  );
+}
 function extras(t) {
+  gesture(g.gathering, t);
   const a = g.gathering;
   toss.visible = false;
   if (a?.bag && t - a.thrownAt < 0.4) {
@@ -786,9 +861,9 @@ function extras(t) {
     const walk = progress < 1,
       side = Math.sign(a.x);
     kid.root.position.set(
-      a.x - side * offset * 0.24 * progress,
+      (a.x - side * offset * 0.24) * progress,
       walk ? 0.022 * Math.abs(Math.sin(8 * age)) : 0,
-      -7.68 + (a.z + offset * 0.47 + 7.68) * progress,
+      -8.17 + (a.z + offset * 0.47 + 8.17) * progress,
     );
     kid.root.rotation.y = walk
       ? leaving
@@ -806,10 +881,34 @@ function extras(t) {
     kid.head.rotation.x = walk ? 0 : 0.19 + 0.05 * Math.sin(t * 4 + j);
     kid.hood.visible = !!a.bag && !toss.visible && j === 0;
     kid.hood.position.y = 1.68;
-    const index = Math.floor((t - a.talk) / 1.36);
-    if (a.phase === "talk" && j === index % a.size)
-      speak(kid, whispers[index % 3]);
-    if (leaving && j === 0 && age < 0.8) speak(kid, "아 여기 분위기 왜 이럼…");
+    const reply = t - a.stern;
+    const look = t - a.point - j * 0.18;
+    if (!walk && t < a.silentUntil) {
+      kid.body.rotation.z = side * offset * 0.09;
+      kid.head.rotation.x = 0.16;
+      if (look >= 0 && look < 1.85) {
+        const f =
+          T.MathUtils.smoothstep(look, 0, 0.43) *
+          (1 - T.MathUtils.smoothstep(look, 1.47, 1.85));
+        const delta = cctv.position
+          .clone()
+          .sub(kid.head.getWorldPosition(new T.Vector3()));
+        const turn = Math.atan2(delta.x, delta.z) - kid.root.rotation.y;
+        kid.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
+        kid.head.rotation.x -=
+          f * (0.275 + Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
+        if (j === 0 && look > 0.6) speak(kid, "어 저기 찍히는 중?");
+      } else if (j === 0 && reply > 1.07 && reply < 2.25)
+        speak(kid, "아 죄송함다…");
+    } else if (a.phase === "talk") {
+      const index = Math.floor((t - a.talk) / 1.36);
+      if (j === index % a.size) speak(kid, whispers[index % 3]);
+    }
+    if (leaving && t >= a.exit) {
+      if (j === 0 && t - a.exit < 1.15) speak(kid, "아 여기 분위기 왜 이럼…");
+      if (j === 1 && t - a.exit >= 1.15 && t - a.exit < 2.6)
+        speak(kid, "딴 데 가자");
+    }
   });
   const v = g.visit;
   stolen.visible = false;
@@ -1036,7 +1135,12 @@ function hud() {
   );
   const crowd = g.gathering;
   const talking = crowd?.phase === "talk";
-  $("incident").hidden = !crowd;
+  $("incident").hidden = !crowd || g.reading || g.ending !== null;
+  $("responses").hidden = !g.events.nearby();
+  if (talking)
+    for (const key of ["stern", "point", "slap"]) {
+      $(key).disabled = crowd[key] !== undefined || t < crowd.replyUntil;
+    }
   $("callout").hidden = !talking;
   if (crowd) {
     const delay = Math.ceil(crowd.nextPost - t);
@@ -1057,7 +1161,7 @@ function hud() {
     );
     $("incident").querySelector("progress").value = crowd.pressure;
     set(
-      $("incident").lastElementChild,
+      $("incident").querySelector("small"),
       talking
         ? crowd.staring
           ? "시선으로 압박 중 · 말없이 유지"
@@ -1177,7 +1281,18 @@ function finish() {
   document.querySelector("footer").inert = true;
   $("reset").focus({ preventScroll: true });
 }
-for (const key of ["seat", "snack", "cough", "ice", "defend", "prank", "run"])
+for (const key of [
+  "seat",
+  "snack",
+  "cough",
+  "ice",
+  "defend",
+  "prank",
+  "run",
+  "stern",
+  "point",
+  "slap",
+])
   $(key).onclick = () => {
     if (!started || g.ending !== null) return;
     play("unlock");
@@ -1405,11 +1520,13 @@ function frame() {
     for (const bud of a.buds) bud.visible = npc.earbuds && !npc.phones;
     a.hands.forEach(({ elbow, hand }, i) => {
       const beat = g.time * (15 + npc.focus * 9) + phase + i * 2.8;
-      const tap = covered
-        ? 0
-        : motion.typing *
-          (0.5 + 0.5 * Math.sin(beat)) *
-          (0.6 + 0.4 * Math.sin(g.time * 4 + phase));
+      const tap =
+        covered ||
+        (npc.id === g.gathering?.seat && g.time < g.gathering.silentUntil)
+          ? 0
+          : motion.typing *
+            (0.5 + 0.5 * Math.sin(beat)) *
+            (0.6 + 0.4 * Math.sin(g.time * 4 + phase));
       elbow.rotation.x = -0.025 * tap;
       elbow.rotation.y = -motion.torso * 0.8;
       hand.rotation.x = 0.13 * tap;

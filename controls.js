@@ -71,6 +71,11 @@ export function controls(canvas, state, active) {
       return;
     }
     if (e.target === slider && k.startsWith("Arrow")) return;
+    const response = { KeyG: "stern", KeyH: "point", KeyT: "slap" }[k];
+    if (response && g.events.nearby()) {
+      if (!e.repeat) document.getElementById(response).click();
+      return;
+    }
     if (k === "KeyC" || k === "KeyF") {
       if (!e.repeat)
         document.getElementById(k === "KeyC" ? "messages" : "prank").click();

@@ -39,11 +39,13 @@ export function canAim(p, target) {
   );
 }
 
-export function incidents(g, random, sound, note, post) {
+export function incidents(g, random, sound, note, post, deliver) {
   const p = g.player,
     m = g.manager;
   let next = 6 + random() * 10,
-    nextVisit = 0;
+    nextVisit = 0,
+    appearances = 0,
+    lastSeat;
   const visits = random() < 0.5 ? ["chip", "plugs"] : ["plugs", "chip"];
   const thresholds = [12 + random() * 8, 31 + random() * 12];
   m.rolling = random() < 0.55;
@@ -60,7 +62,7 @@ export function incidents(g, random, sound, note, post) {
     a.pressure = Math.min(100, a.pressure + value);
     if (a.pressure >= 100) {
       a.phase = "leave";
-      a.exit = g.time;
+      a.exit = Math.max(g.time, a.replyUntil);
       g.achievements.add("스카 자경단");
       note("스카 자경단 · 1인석 인원 정상화");
     }
@@ -68,6 +70,23 @@ export function incidents(g, random, sound, note, post) {
   function respond(key) {
     const a = g.gathering;
     if (!a || a.phase !== "talk") return false;
+    const points = { stern: 42, point: 33, slap: 25 };
+    if (Object.hasOwn(points, key)) {
+      if (!nearby() || a[key] !== undefined || g.time < a.replyUntil)
+        return false;
+      a[key] = g.time;
+      a.replyUntil = g.time + (key === "slap" ? 1 : 2.25);
+      a.silentUntil = a.replyUntil;
+      if (key === "slap") {
+        deliver({
+          sender: "공시생",
+          text: "방금 포스트잇 붙이는 소리가 제일 컸어요.",
+          rank: 4,
+        });
+      }
+      pressure(points[key]);
+      return true;
+    }
     if (key === "callout" && g.time >= a.nextPost) {
       post(
         "익명",
@@ -87,13 +106,13 @@ export function incidents(g, random, sound, note, post) {
       a.thrownAt = g.time;
       g.typing = 0;
       sound("crinkle");
-      m.diversion = { x: 0, z: a.z, until: g.time + 12 };
+      m.diversion = { x: a.x, z: a.z, until: g.time + 12 };
       note("사장님 시선 이동 · " + a.seat);
       pressure(55);
       return true;
     }
     if (nearby() && (key === "cough" || key === "ice")) {
-      a.silentUntil = g.time + 1;
+      a.silentUntil = Math.max(a.silentUntil, g.time + 1);
       pressure(key === "ice" ? 23 : 27);
       return true;
     }
@@ -102,11 +121,13 @@ export function incidents(g, random, sound, note, post) {
   function groupTick(dt) {
     let a = g.gathering,
       t = g.time;
-    if (!a && t >= next) {
+    if (!a && appearances < 2 && t >= next) {
       const options = g.crowd.filter(
-        (n) => n !== g.prank?.victim && n !== g.visit?.npc,
+        (n) => n.id !== lastSeat && n !== g.prank?.victim && n !== g.visit?.npc,
       );
       const host = options[Math.floor(random() * options.length)];
+      appearances++;
+      lastSeat = host.id;
       a = g.gathering = {
         seat: host.id,
         x: Math.sign(host.x) * 0.37,
@@ -119,6 +140,7 @@ export function incidents(g, random, sound, note, post) {
         nextPost: 0,
         reports: 0,
         silentUntil: 0,
+        replyUntil: 0,
       };
       sound("door", 0, 1.5);
     }
@@ -129,7 +151,7 @@ export function incidents(g, random, sound, note, post) {
       a.nextSound = t;
     }
     if (a.phase === "talk") {
-      if (t >= a.nextSound) {
+      if (t >= a.nextSound && t >= a.silentUntil) {
         sound(random() < 0.5 ? "pen" : "straw");
         a.nextSound = t + 1.1 + random() * 1.3;
       }
@@ -141,12 +163,12 @@ export function incidents(g, random, sound, note, post) {
       if (a.staring) pressure(dt * 15);
       if (t - a.talk > 40 && a.phase === "talk") {
         a.phase = "leave";
-        a.exit = t;
+        a.exit = Math.max(t, a.replyUntil);
       }
     }
     if (a.phase === "leave" && t - a.exit > a.travel + 2.3) {
       g.gathering = null;
-      next = t + 18 + random() * 20;
+      next = t + 70 + random() * 20;
     }
   }
   function visitTick(dt) {
