@@ -1,3 +1,4 @@
+import { react, outbox } from "./reactions.js";
 export const noises = [
   ["유리문 개폐", "door", 71],
   ["에어컨 강풍", "fan", 66],
@@ -38,7 +39,11 @@ export function game(sound = () => {}, random = Math.random) {
     previous = -1,
     last = "",
     lastTime = -1,
-    chatTime = 0;
+    messageIndex = 0,
+    stickyIndex = -1,
+    nextSigh = 0;
+  const messages = outbox(random),
+    stickies = outbox(random);
   const g = {
     time: 0,
     food: 0,
@@ -76,7 +81,9 @@ export function game(sound = () => {}, random = Math.random) {
       id: "B-0" + (i + 1),
       line: "",
       heat: 0,
-      until: 0,
+      reaction: null,
+      focus: random(),
+      earbuds: random() < 0.55,
       phones: false,
     })),
     counts: { snack: 0, cough: 0, ice: 0, defend: 0 },
@@ -92,17 +99,18 @@ export function game(sound = () => {}, random = Math.random) {
     g.noticeEnd = g.time + 1.35;
   }
   function post(sender, text, rank = 1) {
-    const entry = { sender, text, time: g.time, rank };
+    messages.send(g.time, { sender, text, rank });
+  }
+  function deliver(message) {
+    const entry = { ...message, time: g.time };
+    const { rank } = entry;
     g.chat.push(entry);
     g.chats++;
     if (!g.reading) g.unread++;
     if (!g.best || rank >= g.best.rank) g.best = entry;
     if (g.chats >= 8) g.achievements.add("오픈채팅 박제왕");
     g.chatEnd = g.time + 3;
-    if (g.time >= chatTime) {
-      sound("ping");
-      chatTime = g.time + 0.45;
-    }
+    sound("ping");
   }
   function nearStudent() {
     if (p.seat >= 0) return null;
@@ -135,7 +143,7 @@ export function game(sound = () => {}, random = Math.random) {
     g.prank = { victim, start: g.time, framed: false };
     g.typing = 0;
     sound("crinkle");
-    sound("sigh", 0.2);
+    g.prank.reply = g.time + 0.2 + random() * 0.4;
     note(victim.id + " · C-14로 돌아가 타이핑하세요");
     addRisk(6);
   }
@@ -183,15 +191,12 @@ export function game(sound = () => {}, random = Math.random) {
   function addRisk(cost) {
     g.risk = Math.min(100, g.risk + cost);
     const index = Math.floor(g.risk / 20) - 1;
-    if (
-      index >= 0 &&
-      index < notes.length &&
-      index !== (g.sticky?.index ?? -1)
-    ) {
+    if (index >= 0 && index < notes.length && index > stickyIndex) {
       const from = g.crowd.reduce((a, b) =>
         distance(p, a) <= distance(p, b) ? a : b,
       );
-      g.sticky = { index, from: from.id, seat: p.id, until: g.time + 4 };
+      stickyIndex = index;
+      stickies.send(g.time, { index, from: from.id, seat: p.id });
     }
     if (g.risk >= 100) finish(3, "눈치 100% · 민원이 접수됐습니다.");
     else if (g.risk >= 62) m.chasing = true;
@@ -288,21 +293,9 @@ export function game(sound = () => {}, random = Math.random) {
       Math.round((cost + combo * 0.65) * factor * (g.noise ? 0.3 : 1)),
     );
     if (g.noise) g.lucky++;
-    for (let [i, { a, d }] of nearby.entries()) {
-      if (i && d > 2.7 + combo * 0.55) continue;
-      a.heat += (((1 + combo * 0.14) * 4) / (1 + d)) * (g.noise ? 0.55 : 1);
-      a.until = t + 1.2 + 1 / (d + 0.2);
-      a.line = a.phones
-        ? "노캔 뚫렸네"
-        : complaints[(g.counts[key] + i - 1) % 3];
-      a.phones = a.heat >= 3;
-    }
-    if (t >= step && key !== "defend") {
-      sound("sigh", 0.08);
-      step = t + 0.9;
-    }
+    react(g, nearby, combo, random, complaints);
     if (nearby[0].a.heat >= 6 || g.risk >= 33) {
-      const i = g.chats % chatter.length;
+      const i = messageIndex++ % chatter.length;
       post(...chatter[i], i === 4 ? 3 : 2);
     }
     note(
@@ -335,6 +328,28 @@ export function game(sound = () => {}, random = Math.random) {
       g.prank = null;
       note("새 감자칩 봉지를 꺼냈습니다");
     }
+    if (g.prank && t >= g.prank.reply) {
+      sound("sigh");
+      nextSigh = t + 1.42;
+      g.prank.reply = Infinity;
+    }
+    for (const a of g.crowd) {
+      const r = a.reaction;
+      if (!r) continue;
+      if (!r.answered && t >= r.reply) {
+        r.answered = true;
+        if (a !== g.prank?.victim && t >= nextSigh && t < r.release) {
+          sound("sigh");
+          nextSigh = t + 1.42;
+        }
+      }
+      if (t >= r.release && a.heat >= 3) a.phones = true;
+      if (t >= r.end) a.reaction = null;
+    }
+    const message = messages.take(t);
+    if (message) deliver(message);
+    const sticky = stickies.take(t);
+    if (sticky) g.sticky = { ...sticky, until: t + 4 };
     if (t >= g.until) g.noise = null;
     if (t >= next) {
       previous =

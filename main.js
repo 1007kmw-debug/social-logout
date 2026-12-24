@@ -1,3 +1,4 @@
+import { glance } from "./reactions.js";
 import { seats, distance } from "./world.js";
 import { controls, limitPitch } from "./controls.js";
 import * as T from "three";
@@ -463,7 +464,10 @@ function person(x, z, s, i, manager = false) {
     shirt = [
       0x536477, 0xb99579, 0x697763, 0xded7c9, 0x363b46, 0x927364, 0x414a47,
     ][i];
-  const legs = [];
+  const legs = [],
+    hands = [],
+    buds = [],
+    lower = [];
   function limb(a, b, r, m) {
     let v = new T.Vector3(...a),
       u = new T.Vector3(...b),
@@ -533,9 +537,11 @@ function person(x, z, s, i, manager = false) {
       );
       box(head, dark, side * 0.14, -0.019, 0.083, 0.012, 0.011, 0.206);
     }
-    if (!manager && i !== 2) {
+    if (!manager) {
+      const before = head.children.length;
       ball(head, white, side * 0.186, -0.026, 0.019, 0.046, 0.051, 0.048);
       cyl(head, white, side * 0.194, -0.069, 0.02, 0.022, 0.08, 0.022);
+      buds.push(...head.children.slice(before));
     }
     let a = side * 0.208;
     if (padded)
@@ -567,6 +573,13 @@ function person(x, z, s, i, manager = false) {
       0.08,
       0.16,
     );
+    if (!manager) {
+      const [sleeve, hand] = body.children.slice(-2);
+      const elbow = group(body, a, base + 0.235, 0.08);
+      elbow.attach(sleeve);
+      elbow.attach(hand);
+      hands.push({ elbow, hand });
+    }
     const start = body.children.length;
     limb(
       [a * 0.54, base, 0],
@@ -581,6 +594,7 @@ function person(x, z, s, i, manager = false) {
       dark,
     );
     ball(body, dark, a * 0.54, 0.08, manager ? 0.04 : 0.42, 0.18, 0.16, 0.29);
+    if (!manager) lower.push(...body.children.slice(start));
     if (manager) {
       const parts = body.children.slice(start);
       const pivot = group(body, a * 0.54, base, 0);
@@ -615,7 +629,25 @@ function person(x, z, s, i, manager = false) {
   cover.rotation.z = Math.PI;
   box(hood, 0xd56322, 0, 0.245, 0, 0.43, 0.021, 0.043);
   hood.visible = false;
-  people.push({ root, body, head, bubble, s, manager, phones, legs, hood });
+  const torso = group(body, 0, base, 0);
+  if (!manager)
+    for (const part of [...body.children]) {
+      if (part !== torso && !lower.includes(part)) torso.attach(part);
+    }
+  people.push({
+    root,
+    body,
+    head,
+    bubble,
+    s,
+    manager,
+    phones,
+    legs,
+    hood,
+    torso,
+    hands,
+    buds,
+  });
   shadow(scene, x, 0, z, 1.3, 1.1);
 }
 for (let row = 0; row < 3; row++)
@@ -1034,6 +1066,8 @@ function frame() {
   bag.rotation.x = 0.51 * Math.sin(elapsed * 15) * Math.exp(-elapsed * 4);
   bag.position.x = p.x + (mobile ? -0.47 : -0.58);
   const view = [
+    g.sticky?.index,
+    started && g.ending === null ? Math.floor(g.time * 18) : 0,
     p.x,
     p.z,
     p.yaw,
@@ -1045,7 +1079,9 @@ function frame() {
   ].join("/");
   const active =
     g.ending === null &&
-    (age < 1 || g.manager.chasing || g.crowd.some((a) => a.until > g.time));
+    (age < 1 ||
+      g.manager.chasing ||
+      g.crowd.some((a) => a.reaction && g.time >= a.reaction.start));
   if (ready && lastView === view && !active && !moving) return;
   lastView = view;
   moving = active;
@@ -1070,6 +1106,7 @@ function frame() {
   heldBag.rotation.set(-0.28, 0, 0.24 + shake * 0.25);
   cam.updateMatrixWorld();
   led.visible = g.risk >= 62;
+  const bubbleRects = [];
   for (const [index, a] of people.entries()) {
     if (a.manager) {
       const m = g.manager;
@@ -1098,33 +1135,51 @@ function frame() {
       : npc.line;
     set(a.bubble, phrase);
     const margin = phrase.length * 8 + 20;
-    const gaze = covered
-      ? 0
-      : Math.max(0, Math.min(1, (npc.until - g.time) * 3));
-    const angle = (a.s * Math.PI) / 2,
-      target = Math.atan2(p.x - npc.x, p.z - npc.z);
-    const delta = Math.atan2(
-      Math.sin(target - angle),
-      Math.cos(target - angle),
-    );
-    a.root.rotation.y = angle + delta * gaze * (a.custom ? 1 : 0.59);
-    a.head.rotation.y = delta * gaze * 0.41;
-    a.head.rotation.x = 0.11 - gaze * 0.24;
+    const motion = glance(npc, g.time);
+    const angle = (a.s * Math.PI) / 2;
+    a.root.rotation.y = angle + (a.custom ? motion.yaw * 0.65 : 0);
+    a.torso.rotation.y = motion.torso;
+    a.head.rotation.y = motion.yaw - motion.torso;
+    const phase = index * 1.71 + npc.focus * 4;
+    a.head.rotation.x =
+      0.11 - motion.lift * 0.22 + 0.012 * Math.sin(g.time * 2 + phase);
+    a.head.rotation.z = motion.lift * 0.052 * a.s;
+    for (const bud of a.buds) bud.visible = npc.earbuds && !npc.phones;
+    a.hands.forEach(({ elbow, hand }, i) => {
+      const beat = g.time * (15 + npc.focus * 9) + phase + i * 2.8;
+      const tap = covered
+        ? 0
+        : motion.typing *
+          (0.5 + 0.5 * Math.sin(beat)) *
+          (0.6 + 0.4 * Math.sin(g.time * 4 + phase));
+      elbow.rotation.x = -0.025 * tap;
+      elbow.rotation.y = -motion.torso * 0.8;
+      hand.rotation.x = 0.13 * tap;
+    });
     const v = a.root.position.clone();
     v.y = 1.6;
     v.project(cam);
     a.bubble.hidden =
-      (!covered && gaze < 0.2) ||
+      (!covered && !motion.speak) ||
       Math.abs(v.x) > 1 ||
       Math.abs(v.y) > 1 ||
       Math.abs(v.z) > 1;
     if (!a.bubble.hidden) {
-      a.bubble.style.left =
-        Math.max(
-          margin,
-          Math.min(innerWidth - margin, ((1 + v.x) * innerWidth) / 2),
-        ) + "px";
-      a.bubble.style.top = ((1 - v.y) * innerHeight) / 2 - index * 7 + "px";
+      const x = Math.max(
+        margin,
+        Math.min(innerWidth - margin, ((1 + v.x) * innerWidth) / 2),
+      );
+      let y = ((1 - v.y) * innerHeight) / 2;
+      while (
+        bubbleRects.some(
+          (b) =>
+            Math.abs(x - b.x) < margin + b.margin && Math.abs(y - b.y) < 34,
+        )
+      )
+        y -= 35;
+      bubbleRects.push({ x, y, margin });
+      a.bubble.style.left = x + "px";
+      a.bubble.style.top = y + "px";
     }
   }
   renderer.render(scene, cam);

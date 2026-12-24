@@ -17,7 +17,7 @@ test("거리, 정적, 소음 보너스 및 반응 전파", () => {
   const g = game();
   g.action("snack");
   assert.equal(g.risk, 4);
-  assert.ok(g.crowd[0].until > g.crowd[4].until);
+  assert.ok(g.crowd[0].reaction && !g.crowd[4].reaction);
   const n = game();
   n.tick(2);
   n.action("snack");
@@ -28,6 +28,8 @@ test("거리, 정적, 소음 보너스 및 반응 전파", () => {
   assert.equal(close.risk, 8);
   assert.ok(close.crowd[1].heat > close.crowd[0].heat);
   close.action("snack");
+  assert.ok(!close.crowd[1].phones);
+  close.tick(6);
   assert.ok(close.crowd[1].phones);
   const far = game();
   Object.assign(far.player, { seat: -1, x: 3.3, z: 4 });
@@ -63,13 +65,14 @@ test("채팅 폭주와 사장님 우회 추적", () => {
     const g = game();
     Object.assign(g.player, seat);
     for (let i = 0; i < 9; i++) g.action("snack");
-    assert.ok(g.manager.chasing && g.chats >= 3);
+    assert.ok(g.manager.chasing && g.chats === 0);
     for (let i = 0; i < 400; i++) {
       g.tick(0.05);
       assert.ok(clear(g.manager.x, g.manager.z));
     }
     assert.equal(g.ending, 3);
     assert.match(g.reason, /사장님/);
+    assert.ok(g.chats >= 3);
   }
 });
 test("완식과 야반도주, 최단기 퇴실", () => {
@@ -135,6 +138,8 @@ test("F는 가까운 학생만 지정하고 C-14 타이핑으로 한 번만 누�
   g.toggleSeat();
   g.tick(2);
   g.action("defend");
+  assert.equal(g.chats, 0);
+  for (let i = 0; i < 140; i++) g.tick(0.05);
   assert.equal(g.chats, 2);
   assert.equal(g.unread, 2);
   assert.match(g.best.text, /B-03/);
@@ -153,7 +158,11 @@ test("쪽지, 전체 대화 기록과 업적을 유지하고 새 판에서 초�
   g.action("cough");
   assert.ok(g.achievements.has("사장님 코앞 기침"));
   g.reading = true;
+  Object.assign(g.player, { x: 0, z: -2.35 });
+  g.tick(2);
   for (let i = 0; i < 14; i++) g.action("defend");
+  assert.equal(g.sticky, null);
+  for (let i = 0; i < 500; i++) g.tick(0.05);
   assert.equal(g.unread, 0);
   assert.ok(g.sticky);
   assert.ok(g.chat.length >= 8);
@@ -169,10 +178,85 @@ test("봉지 자동 복구 및 음향 이벤트", () => {
   g.toggleSeat();
   Object.assign(g.player, { x: 0, z: -2.35 });
   g.action("prank");
-  g.tick(25);
+  g.tick(1);
+  g.tick(24);
   assert.equal(g.prank, null);
   g.action("ice");
   g.action("cough");
   for (const effect of ["crinkle", "sigh", "ice", "cough"])
     assert.ok(sounds.includes(effect));
+});
+
+import { glance, outbox } from "./reactions.js";
+test("조용한 한입에서 연타로 번져도 먼저 반응한 학생의 동작은 이어진다", () => {
+  const g = game(
+    () => {},
+    () => 0.8,
+  );
+  g.action("snack");
+  const initial = g.crowd.filter((a) => a.reaction);
+  assert.ok(initial.length >= 1 && initial.length <= 2);
+  const first = initial[0].reaction;
+  for (let i = 0; i < 5; i++) g.action("snack");
+  const listeners = g.crowd.filter((a) => a.reaction);
+  assert.ok(listeners.length > initial.length);
+  assert.equal(initial[0].reaction, first);
+  const starts = listeners.map((a) => a.reaction.start);
+  assert.equal(new Set(starts).size, starts.length);
+  for (const a of listeners) {
+    const r = a.reaction;
+    assert.ok(r.start >= 0.25 && r.start <= 1.6);
+    assert.ok(r.turn - r.start >= 0.2 && r.turn - r.start <= 0.4);
+    assert.ok(r.release - r.arrive >= 1.5 && r.release - r.arrive <= 3);
+    assert.ok(r.reply - r.arrive >= 0.2 && r.reply - r.arrive <= 0.6);
+  }
+});
+test("멈칫, 회전, 한숨과 말풍선, 시선 복귀 순서", () => {
+  const sounds = [];
+  const g = game(
+    (key) => sounds.push(key),
+    () => 0,
+  );
+  g.action("snack");
+  const a = g.crowd[0],
+    r = a.reaction;
+  assert.equal(glance(a, 0).typing, 1);
+  assert.equal(glance(a, r.turn).typing, 0);
+  assert.equal(glance(a, r.turn).yaw, 0);
+  assert.ok(
+    Math.abs(glance(a, (r.turn + r.arrive) / 2).yaw - r.angle / 2) < 1e-9,
+  );
+  g.tick(r.arrive);
+  assert.ok(!sounds.includes("sigh") && !glance(a, g.time).speak);
+  g.player.x = 3;
+  g.player.z = -7;
+  g.tick(0.21);
+  assert.equal(glance(a, g.time).yaw, r.angle);
+  assert.ok(glance(a, g.time).speak && sounds.includes("sigh"));
+  assert.equal(glance(a, r.release).speak, false);
+  assert.ok(
+    Math.abs(glance(a, (r.release + r.end) / 2).yaw - r.angle / 2) < 1e-9,
+  );
+  g.tick(5);
+  assert.equal(a.reaction, null);
+  assert.equal(glance(a, g.time).yaw, 0);
+});
+test("첫 알림은 1.5~4초, 밀린 알림은 1.2~2.5초 간격으로 전달", () => {
+  for (const random of [() => 0, () => 0.5, () => 0.9999]) {
+    const box = outbox(random);
+    for (let i = 0; i < 4; i++) box.send(0, i);
+    const times = [];
+    for (let i = 0; i < 1300; i++) {
+      const event = box.take(i / 100);
+      if (event === undefined) continue;
+      assert.equal(event, times.length);
+      times.push(i / 100);
+    }
+    assert.equal(times.length, 4);
+    assert.ok(times[0] >= 1.5 && times[0] <= 4);
+    for (let i = 1; i < 4; i++)
+      assert.ok(
+        times[i] - times[i - 1] >= 1.199 && times[i] - times[i - 1] <= 2.501,
+      );
+  }
 });
